@@ -35,6 +35,7 @@ class ResultPolicyTests(unittest.TestCase):
     def test_pass(self):
         r = self.run_case([{'ok': True, 'status': 'success'}, {'ok': True, 'status': 'success'}])
         self.assertEqual((r['execution_status'], r['test_result']), ('COMPLETED', 'PASS'))
+        self.assertEqual([x['step_id'] for x in r['history']], [1, 3])
     def test_wait_error_context(self):
         r = self.run_case([{'ok': False, 'status': 'failed'}], {'wait': {'ok': False, 'status': 'configuration_error', 'error': 'Invalid seconds'}})
         self.assertEqual(r['error']['action'], 'wait')

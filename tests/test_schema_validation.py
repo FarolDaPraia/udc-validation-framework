@@ -21,7 +21,19 @@ class SchemaTests(unittest.TestCase):
         self.test['steps'][0]['on_all_pass']='step_999'
         with self.assertRaises(ConfigurationError):validate_case(self.test,ROOT/'config/test_case.schema.json')
     def test_reject_placeholder_before_live(self):
+        self.mqb['log_events']['order_response']='PLACEHOLDER'
+        self.assertTrue(validate_platform(self.test,self.mqb,'MQB'))
         with self.assertRaises(ConfigurationError):validate_platform(self.test,self.mqb,'MQB',require_ready=True)
+    def test_platform_mismatch(self):
+        with self.assertRaises(ConfigurationError):validate_platform(self.test,self.mqb,'MEB')
+    def test_reject_missing_inactivity_duration(self):
+        self.mqb['checks']['log_no_activity']={}
+        with self.assertRaises(ConfigurationError):validate_platform(self.test,self.mqb,'MQB')
+    def test_semantic_test_case(self):
+        from src.test_cases.action_registry import validate_semantic_test_case
+        self.assertTrue(validate_semantic_test_case(self.test,self.mqb))
+        self.mqb['log_events'].pop('order_response')
+        with self.assertRaises(ConfigurationError):validate_semantic_test_case(self.test,self.mqb)
     def test_reject_invalid_wait(self):
         self.test['steps'][1]['actions'][1]['parameters']['seconds']=-1
         with self.assertRaises(ConfigurationError):validate_case(self.test,ROOT/'config/test_case.schema.json')

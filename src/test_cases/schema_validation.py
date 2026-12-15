@@ -68,6 +68,8 @@ def validate_platform(test, config, selected, *, require_ready=False):
                 raise ConfigurationError(f'Missing check mapping: {name}')
             if require_ready and name == 'bus_sleep' and (mapping.get('operation') != 'get_can_bus_load' or 'expected_numeric_load' not in mapping):
                 raise ConfigurationError('Unverified bus sleep mapping')
+            if name == 'log_no_activity' and 'duration_seconds' not in mapping:
+                raise ConfigurationError('Missing inactivity duration')
             if name == 'log_events_in_order':
                 for event in check['parameters']['events']:
                     pattern = config.get('log_events', {}).get(event)

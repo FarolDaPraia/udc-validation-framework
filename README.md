@@ -35,10 +35,9 @@ udc-validation-framework/
 │   │   ├── action_executor.py         # Unterstützt TAL-Aktionen und Wait. Logchecks sind noch nicht integriert
 │   │   ├── action_registry.py         # Validiert Aktionen und Testfallstrukturen
 │   │   ├── manager.py                 # Lädt Testfälle und enthält eine schrittbasierte Ausführungslogik
-│   │   ├── platform_execution.py      # Validiert Plattformkonfigurationen und enthält eine eigene Ausführungslogik
 │   │   ├── platform_resolution.py     # Verarbeitet Testschritte, Checks, Verzweigungen und Ergebnisstatus
 │   │   ├── reporter.py                # Erstellt JSON-Reports, verwendet aber ein älteres Ergebnismodell
-│   │   ├── schema_validation.py       
+│   │   ├── schema_validation.py       # Prüft Testfall (Schema, Verzweigungen) und Plattformkonfiguration
 │   │   └── validator.py               # Enthält noch simulierte Prüfungen statt echter Logvalidierung    
 │   ├── backends/                      
 │   │   ├── __init__.py
@@ -92,7 +91,6 @@ udc-validation-framework/
 │   ├── test_tal_connection.py
 │   ├── test_test_case_manager.py
 │   ├── validate_test_case_config.py   # CLI zur Konfigurationsprüfung
-│   ├── test_platform_execution.py     # Unit Tests
 │   └── fixtures/                      # Test-Dateien
 │       └── sample_logs/
 │
@@ -209,7 +207,7 @@ No TAL connection or vehicle command is performed by the CLI; the existing runne
 *** TC-80153350 schema migration and platform resolution ***
 
 ```bash
-python -m unittest discover -s tests -p test_platform_execution.py
+python -m unittest discover -s tests -p test_schema_validation.py
 python scripts/run_platform_test_case.py config/test_cases/TC_80153350.json --platform MQB
 python scripts/run_platform_test_case.py config/test_cases/TC_80153350.json --platform MEB
 ```

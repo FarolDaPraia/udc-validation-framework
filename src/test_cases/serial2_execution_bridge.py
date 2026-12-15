@@ -1,4 +1,4 @@
-"""Offline Serial2 evidence bridge for platform_execution.run().
+"""Offline Serial2 evidence bridge for platform_resolution.run_platform_case().
 
 Place at src/test_cases/serial2_execution_bridge.py. Pass parsed Serial2
 entries (dicts) from the existing reader. No hardware actions are simulated.
@@ -8,7 +8,7 @@ from typing import Iterable, Mapping
 
 
 class Serial2EvidenceExecutor:
-    """Executor protocol compatible with platform_execution.run().
+    """Executor protocol compatible with platform_resolution.run_platform_case().
 
     Offline mode deliberately does not execute TAL actions. For a test case
     with actions, use the actual action executor, not this evidence-only bridge.

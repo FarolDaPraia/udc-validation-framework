@@ -46,7 +46,7 @@ A test case never contains log texts, signals or platform names. A new platform 
 | `scripts/run_platform_test_case.py` | Tester interface: shows the test case, waits for the tester, takes the log file, prints the recommendation. Maps tester and file problems (cancelled, no file, wrong format) to explicit results. | Yes, entry point |
 | `src/test_cases/serial2_execution_bridge.py` | Evidence adapter: reads the `.s2db` through the Serial2 parser and evaluates `log_events_in_order` against the platform patterns. Refuses every action, so the framework cannot operate the vehicle. | Yes, the only evaluator |
 | `src/validators/serial2_validator.py` | Entry-quality rules: required fields (timestamp, module, level), detection of `Error`/`Fatal` entries. Basis for future absence checks (`forbiddenEvents`). | No, only used by `scripts/validate.py` |
-| `src/test_cases/platform_execution.py` | Configuration rules: test case is platform-neutral, branches exist, every referenced event has a resolved pattern. Also contains a reference step engine. | No, only covered by unit tests |
+| `src/test_cases/schema_validation.py` | Configuration rules: test case matches the schema and is platform-neutral, branches exist, every referenced event has a resolved pattern. | No, only used by `scripts/validate_platform_test_case.py` |
 
 Evidence handling that every manual evaluation relies on:
 
@@ -102,7 +102,7 @@ Ordered by risk to the correctness of a recommendation, then by Phase 1 scope.
 2. **Evaluate all log checks of a test case.** List checks that cannot be evaluated (`bus_sleep`, `log_no_activity`) explicitly as "not evaluated" instead of skipping them silently. Today the evaluation stops after the first `log_events_in_order` check.
 3. **Enforce the time condition.** Apply `timeout_seconds` between consecutive events.
 4. **Absence check (`forbiddenEvents`).** Add as a rule and reuse the `Fatal` detection from `serial2_validator`.
-5. **Verify configuration before the tester starts.** Run the configuration rules of `platform_execution.validate_configuration` before the test case is shown. An unresolved log pattern is then reported before the vehicle test, not after it.
+5. **Verify configuration before the tester starts.** Run the configuration rules of `schema_validation` (`validate_case`, `validate_platform`) before the test case is shown. An unresolved log pattern is then reported before the vehicle test, not after it.
 6. **Evidence reference and read-only access.** Report the Serial2 entry `id` (`serial2://<session>.s2db/entry/<id>`) and open the database read-only.
 7. **Tester context and final rating.** Capture test run ID, vehicle, SW version, precondition confirmation (`BLOCKED`), manual observations, final result and comment. Keep `frameworkResult` and `finalResult` separate.
 8. **Persist the report.** Write `result.json` (and later Markdown/HTML) per test run.
@@ -111,8 +111,7 @@ Points 1 to 6 change the evaluation logic. Points 7 and 8 extend the tester inte
 
 ### Technical debt found during review
 
-- `action_registry.validate_semantic_test_case` imports `validate_configuration` from `platform_resolution`, where it does not exist. The function fails as soon as it is called.
-- `platform_execution.run` and `platform_resolution.run_platform_case` implement the same step workflow twice. Only the latter is used at runtime.
+Resolved: `platform_execution.py` duplicated both the step workflow (`platform_resolution.run_platform_case`) and the configuration rules (`schema_validation`). It has been removed. `action_registry.validate_semantic_test_case` imported a function that did not exist and now uses `schema_validation`.
 
 ## 8. Related Documents
 
