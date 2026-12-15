@@ -125,6 +125,7 @@ def validate_test_case(config: dict) -> list[str]:
     return errors
 
 
-def validate_semantic_test_case(test, platform):
-    from .platform_resolution import validate_configuration
-    return validate_configuration(test, platform)
+def validate_semantic_test_case(test, platform, *, require_ready=False):
+    from .schema_validation import validate_case, validate_platform
+    validate_case(test)
+    return validate_platform(test, platform, platform.get('platform'), require_ready=require_ready)
