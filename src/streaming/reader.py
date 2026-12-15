@@ -12,6 +12,8 @@ from dataclasses import dataclass
 from datetime import datetime
 import logging
 
+from src.serial2.parser import valid_datetime
+
 logger = logging.getLogger(__name__)
 
 
@@ -245,13 +247,13 @@ class LogStreamReader:
             for row in rows:
                 entry = LogEntry(
                     id=row['id'],
-                    pc_datetime=row['pcDateTime'],
+                    pc_datetime=valid_datetime(row['pcDateTime']),
                     target_datetime=row['targetDateTime'],
                     channel=row['channel'],
                     level=row['logLevel'],
                     module=row['module'],
                     message=row['message'],
-                    utc_datetime=row['utcDateTime'],
+                    utc_datetime=valid_datetime(row['utcDateTime']),
                     line_number=row['lineNumber']
                 )
                 entries.append(entry)

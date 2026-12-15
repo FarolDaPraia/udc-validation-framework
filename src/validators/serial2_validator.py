@@ -32,7 +32,7 @@ class Serial2Validator:
         }
 
         # Check required fields
-        if self.rules.get('require_timestamp') and not entry.get('utc_datetime'):
+        if self.rules.get('require_timestamp') and not (entry.get('timestamp') or entry.get('utc_datetime')):
             result['issues'].append('Missing timestamp')
             result['valid'] = False
 
