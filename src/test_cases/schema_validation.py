@@ -1,0 +1,78 @@
+"""Schema and semantic checks for 0630 target format; no test execution."""
+import json
+from pathlib import Path
+
+ACTIONS = {'vehicle_sleep', 'vehicle_wakeup', 'wait'}
+CHECKS = {'bus_sleep', 'log_no_activity', 'log_events_in_order'}
+LOG_PROVIDERS = {'MQB': 'serial2', 'MEB': 'dlt', 'MQB_old': 'eso'}
+
+class ConfigurationError(ValueError):
+    pass
+
+
+def validate_case(test, schema_path=None):
+    if schema_path is not None:
+        try:
+            from jsonschema import Draft202012Validator
+        except ImportError as exc:
+            raise ConfigurationError('jsonschema dependency required for JSON Schema validation') from exc
+        schema = json.loads(Path(schema_path).read_text(encoding='utf-8'))
+        errors = sorted(Draft202012Validator(schema).iter_errors(test), key=lambda e: str(e.path))
+        if errors:
+            raise ConfigurationError('; '.join(f'{list(e.path)}: {e.message}' for e in errors))
+    if 'platform' in test or 'providers' in test:
+        raise ConfigurationError('Platform must be selected outside the test case')
+    steps = test.get('steps', [])
+    ids = [s.get('id') for s in steps]
+    if not ids or len(ids) != len(set(ids)):
+        raise ConfigurationError('Missing or duplicate step ids')
+    branches = {f'step_{i}' for i in ids} | {'pass', 'fail', 'abort'}
+    for step in steps:
+        if step.get('on_all_pass') not in branches or ('checks' in step and step['checks'] and step.get('otherwise') not in branches):
+            raise ConfigurationError(f'Invalid branch at step {step.get("id")}')
+        for a in step.get('actions', []):
+            if a.get('action') not in ACTIONS:
+                raise ConfigurationError('Unsupported action')
+            if a['action'] == 'wait':
+                seconds = a.get('parameters', {}).get('seconds')
+                if type(seconds) not in (int, float) or not 0 <= seconds <= 3600:
+                    raise ConfigurationError('Invalid wait seconds')
+        for check in step.get('checks', []):
+            if check.get('check') not in CHECKS:
+                raise ConfigurationError('Unsupported check')
+            if check['check'] == 'log_events_in_order' and not check.get('parameters', {}).get('events'):
+                raise ConfigurationError('Missing semantic log events')
+    return True
+
+
+def validate_platform(test, config, selected, *, require_ready=False):
+    if selected not in LOG_PROVIDERS or config.get('platform') != selected:
+        raise ConfigurationError('Invalid platform selection')
+    providers = config.get('providers', {})
+    if providers.get('logs') != LOG_PROVIDERS[selected] or providers.get('actions') != 'tal':
+        raise ConfigurationError('Invalid provider mapping')
+    for step in test['steps']:
+        for action in step.get('actions', []):
+            name = action['action']
+            if name == 'wait':
+                continue
+            mapping = config.get('actions', {}).get(name, {})
+            if not mapping.get('operation'):
+                raise ConfigurationError(f'Missing action mapping: {name}')
+            if require_ready and (mapping['operation'] != 'set_can_signal' or not {'bus','message','signal','value'} <= mapping.get('parameters', {}).keys()):
+                raise ConfigurationError(f'Unverified action mapping: {name}')
+        for check in step.get('checks', []):
+            name = check['check']
+            mapping = config.get('checks', {}).get(name, {})
+            if not mapping:
+                raise ConfigurationError(f'Missing check mapping: {name}')
+            if require_ready and name == 'bus_sleep' and (mapping.get('operation') != 'get_can_bus_load' or 'expected_numeric_load' not in mapping):
+                raise ConfigurationError('Unverified bus sleep mapping')
+            if name == 'log_events_in_order':
+                for event in check['parameters']['events']:
+                    pattern = config.get('log_events', {}).get(event)
+                    if not pattern:
+                        raise ConfigurationError(f'Missing event mapping: {event}')
+                    if require_ready and 'PLACEHOLDER' in pattern:
+                        raise ConfigurationError(f'Unverified event mapping: {event}')
+    return True

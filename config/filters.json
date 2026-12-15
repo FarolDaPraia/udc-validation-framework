@@ -32,7 +32,7 @@
       "description": "All UDC-related logs (comprehensive)",
       "enabled": false,
       "modules": ["SYSTEM-API", "VALCOMMON"],
-      "keywords": ["udc*", "validation*"],
+      "keywords": ["udc*","bpn*"],
       "log_levels": ["Info", "Warn", "Error", "Fatal", "Trace"]
     }
   },

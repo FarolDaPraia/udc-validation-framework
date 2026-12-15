@@ -63,3 +63,9 @@ Thumbs.db
 *.tmp
 *.temp
 .scratch/
+
+# Local log captures and scratch data (too large / internal)
+2026-11-17-16_44_39_upload_1Gb_successful 2/
+BF and AF_DLT logs_04Mar26/
+temp/
+errors.json
