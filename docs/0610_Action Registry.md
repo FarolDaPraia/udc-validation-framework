@@ -125,7 +125,7 @@ python scripts/validate_test_case_config.py config/test_cases/TC_80153350.json
 **Run the registry unit tests:**
 
 ```powershell
-python -m unittest discover -s tests -p test_action_registry.py
+pytest tests/test_action_registry.py
 ```
 
 The validator checks supported action forms, required fields, known TAL method/endpoint pairs, parameter references, and branch destinations. It does **not** send HTTP requests, sleep, execute branches, or evaluate Serial2 logs.

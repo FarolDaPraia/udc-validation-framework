@@ -127,8 +127,8 @@ The example bus load is illustrative. In actual reports, history may include add
 Run:
 
 ```powershell
-python -m unittest discover -s tests -p test_result_policy.py
-python -m unittest discover -s tests -p test_failure_reason.py
+pytest tests/test_result_policy.py
+pytest tests/test_failure_reason.py
 ```
 
 `test_failure_reason.py` covers the `failure` object for FAIL, ABORTED, INCONCLUSIVE and ERROR. Unit tests cover PASS, FAIL, ABORTED, TAL API ERROR, wait-action error, missing evidence, and dry run. They use fake providers; a real MQB bench is still required to verify actual TAL and log behavior.
