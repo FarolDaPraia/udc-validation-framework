@@ -4,7 +4,21 @@ Place at src/test_cases/serial2_execution_bridge.py. Pass parsed Serial2
 entries (dicts) from the existing reader. No hardware actions are simulated.
 """
 import re
-from typing import Iterable, Mapping
+from datetime import datetime
+from typing import Iterable, Mapping, Optional, Tuple
+
+
+def in_window(entry: Mapping, window: Tuple[datetime, datetime]) -> bool:
+    """True if the entry's PC reception time lies inside [start, end].
+
+    The PC time is used because the window comes from the PC clock; the
+    target UTC time may be unset or in another time zone.
+    """
+    try:
+        received = datetime.fromisoformat(entry.get('pc_datetime'))
+    except (TypeError, ValueError):
+        return False
+    return window[0] <= received <= window[1]
 
 
 class Serial2EvidenceExecutor:
@@ -14,15 +28,17 @@ class Serial2EvidenceExecutor:
     with actions, use the actual action executor, not this evidence-only bridge.
     """
 
-    def __init__(self, entries: Iterable[Mapping]):
-        self.entries = list(entries)
+    def __init__(self, entries: Iterable[Mapping], window: Optional[Tuple[datetime, datetime]] = None):
+        self.window = window
+        self.entries = [e for e in entries if window is None or in_window(e, window)]
 
     @classmethod
-    def from_s2db(cls, db_path, pattern="*"):
+    def from_s2db(cls, db_path, pattern="*", window=None):
         """Read ordered evidence using the existing Serial2LogParser.
 
         pattern='*' retains all entries; a narrower filter may omit
         required events and should only be used deliberately.
+        window=(start, end) keeps only entries received in that interval.
         """
         from src.serial2.parser import Serial2LogParser
 
@@ -31,7 +47,7 @@ class Serial2EvidenceExecutor:
             entries = parser.filter_logs(pattern)
         finally:
             parser.conn.close()
-        return cls(entries)
+        return cls(entries, window)
 
     def execute(self, action, mapping):
         return {
@@ -84,10 +100,12 @@ class Serial2EvidenceExecutor:
                 continue
             if patterns[index].search(message):
                 matches.append({'event': events[index], 'entry_index': entry_index,
-                                'timestamp': entry.get('timestamp')})
+                                'entry_id': entry.get('id'), 'timestamp': entry.get('timestamp')})
                 index += 1
                 if index == len(patterns):
                     return {'status': 'PASS', 'matches': matches}
         if not self.entries:
+            if self.window is not None:
+                return {'status': 'UNAVAILABLE', 'reason': 'No Serial2 entries in analysis window'}
             return {'status': 'UNAVAILABLE', 'reason': 'No Serial2 evidence supplied'}
         return {'status': 'FAIL', 'matches': matches, 'missing_events': events[index:]}

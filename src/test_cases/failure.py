@@ -29,8 +29,9 @@ def check_failure(step, check_name, response, platform, kind):
         matches = response.get('matches') or []
         if matches:
             last = matches[-1]
+            entry = last.get('entry_id', last.get('entry_index'))
             detail = (f"'{event}' not found after '{last.get('event')}' "
-                      f"(entry {last.get('entry_index')}, {last.get('timestamp')})")
+                      f"(entry {entry}, {last.get('timestamp')})")
         else:
             detail = f"'{event}' not found in log"
         return {**failure, 'code': response.get('reason_code') or _code(event, 'missing'),
