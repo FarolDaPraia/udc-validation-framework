@@ -76,20 +76,22 @@ udc-validation-framework/
 │   ├── show_logs.py  
 │   ├── stream_logs.py  
 │   ├── test_streaming.py  
+│   ├── test_tal_connection.py         # TAL-Verbindungstest gegen echten Server (GET only)
 │   ├── validate_platform_test_case.py     
+│   ├── validate_test_case_config.py   # CLI zur Konfigurationsprüfung
 │   └── compare_logs.py                # Serial2 vs API Vergleich (TODO)
 │
-├── tests/                             # Unit Tests
-│   ├── __init__.py
+├── tests/                             # Unit Tests (pytest, siehe pytest.ini)
+│   ├── test_action_executor.py
 │   ├── test_action_registry.py
+│   ├── test_dlt_adapter.py
+│   ├── test_failure_reason.py
+│   ├── test_result_policy.py
 │   ├── test_schema_validation.py
 │   ├── test_semantic_integration.py
+│   ├── test_serial2_timestamp.py
 │   ├── test_tal_adapter.py            # Unit Tests für den Adapter
-│   ├── test_tal_connection.py
-│   ├── test_test_case_manager.py
-│   ├── validate_test_case_config.py   # CLI zur Konfigurationsprüfung
-│   └── fixtures/                      # Test-Dateien
-│       └── sample_logs/
+│   └── test_test_case_manager.py
 │
 ├── reports/                           # Generierte Validierungs-Reports
 │   └── .gitkeep
@@ -143,7 +145,7 @@ python scripts/validate.py --list-filters
 ### 4.TAL action integration
 
 ```bash
-python -m unittest discover -s tests -p 'test_tal_adapter.py'
+pytest tests/test_tal_adapter.py
 python scripts/check_tal_actions.py config/test_cases/TC_80153350.json
 ```
 
@@ -156,7 +158,7 @@ The original `Logical_openapi.json` was not available to this patch build for in
 ```bash
 python scripts/validate_test_case_config.py --list-actions
 python scripts/validate_test_case_config.py config/test_cases/TC_80153350.json
-python -m unittest discover -s tests -p test_action_registry.py
+pytest tests/test_action_registry.py
 ```
 
 The registry lists conceptual action names and their required parameters. It also validates the **existing** JSON format using `provider: tal`, `method`, `endpoint`, `target` and `type: wait`. It does **not** migrate your JSON, execute steps, send TAL commands, or change Serial2 validation.
@@ -174,8 +176,8 @@ The registry lists conceptual action names and their required parameters. It als
 ### 6. Test Case Manager
 
 ```bash
-python -m unittest discover -s tests -p test_result_policy.py
-python -m unittest discover -s tests -p test_action_executor.py
+pytest tests/test_result_policy.py
+pytest tests/test_action_executor.py
 python scripts/run_platform_test_case.py config/test_cases/TC_80153350.json --platform MQB
 ```
 
@@ -202,7 +204,7 @@ No TAL connection or vehicle command is performed by the CLI; the existing runne
 *** TC-80153350 schema migration and platform resolution ***
 
 ```bash
-python -m unittest discover -s tests -p test_schema_validation.py
+pytest tests/test_schema_validation.py
 python scripts/run_platform_test_case.py config/test_cases/TC_80153350.json --platform MQB
 python scripts/run_platform_test_case.py config/test_cases/TC_80153350.json --platform MEB
 ```
@@ -347,7 +349,7 @@ python scripts/show_logs.py "db.s2db" --filter all_udc | Tee-Object -FilePath ud
 ```
 ### Beispiel 6: Offline DLT Logs im Terminal anzeigen
 ```bash
-python -m unittest discover -s tests -p test_dlt_adapter.py
+pytest tests/test_dlt_adapter.py
 python scripts/show_dlt_logs.py "BF and AF_DLT logs_04Mar26/BF and AF_DLT logs_04Mar26.dlt" --limit 30
 python scripts/show_dlt_logs.py "BF and AF_DLT logs_04Mar26/BF and AF_DLT logs_04Mar26.dlt" --application GDC --limit 50
 ```
@@ -361,12 +363,14 @@ python scripts/show_dlt_logs.py "BF and AF_DLT logs_04Mar26/BF and AF_DLT logs_0
 ## 🧪 Testing
 
 ```bash
-# Unit Tests ausführen
-python -m pytest tests/
+# Alle Unit Tests ausführen (Konfiguration in pytest.ini)
+python -m pytest
 
 # Mit Coverage
-python -m pytest tests/ --cov=src/
+python -m pytest --cov=src/
 ```
+
+Die Tests laufen automatisch bei jedem Push und Pull Request auf GitHub (`.github/workflows/tests.yml`). Die Unit Tests brauchen weder TAL noch Fahrzeug noch echte Logs.
 
 ### TAL connectivity test for the MQB I-CAN bus
 
@@ -377,9 +381,9 @@ python scripts/test_tal_connection.py --url http://TAL-HOST:PORT
 ### UDC platform-neutral schema validation
 
 ```bash
-python -m unittest discover -s tests -p test_schema_validation.py
-python -m unittest discover -s tests -p test_semantic_integration.py
-python -m unittest discover -s tests -p test_result_policy.py
+pytest tests/test_schema_validation.py
+pytest tests/test_semantic_integration.py
+pytest tests/test_result_policy.py
 python scripts/validate_platform_test_case.py config/test_cases/TC_80153350.json --platform MQB
 python scripts/validate_platform_test_case.py config/test_cases/TC_80153350.json --platform MEB
 python scripts/validate_platform_test_case.py config/test_cases/TC_80153350.json --platform MQB --require-ready

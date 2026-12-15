@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Read-only TAL connectivity test for the MQB I-CAN bus.
 
-Place this file in udc_testing_framework/scripts/ and run from project root:
+Run from project root:
     python scripts/test_tal_connection.py --url http://TAL-HOST:PORT
 
 No vehicle-changing requests are sent.
