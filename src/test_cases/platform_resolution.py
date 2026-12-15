@@ -1,9 +1,6 @@
 """Result-aware platform workflow. Integrates with the existing TestCaseManager."""
+from .failure import action_failure, check_failure, framework_failure
 
-REASONS = {
-    ('abort', 'bus_sleep'): 'BUS_SLEEP_NOT_REACHED',
-    ('fail', 'log_events_in_order'): 'LOG_SEQUENCE_FAILED',
-}
 ERROR_STATUSES = {'error', 'api_error', 'http_error', 'transport_error', 'configuration_error', 'not_configured', 'unsupported'}
 UNAVAILABLE_STATUSES = {'unavailable', 'inconclusive'}
 
@@ -41,7 +38,9 @@ def load_platform_case(test_path, platform_name, platform_dir="config/platforms"
 def run_platform_case(test, platform, executor=None, max_steps=100):
     base = {'test_id': test['test_id'], 'platform': platform['platform'], 'history': []}
 
-    def finish(execution, result, **kwargs):
+    def finish(execution, result, failure=None, **kwargs):
+        if failure:
+            kwargs = {'reason': failure['code'], 'failure': failure, **kwargs}
         return {**base, 'execution_status': execution, 'test_result': result, **kwargs}
 
     if executor is None or getattr(executor, 'dry_run', False):
@@ -49,17 +48,19 @@ def run_platform_case(test, platform, executor=None, max_steps=100):
 
     steps = {f"step_{step['id']}": step for step in test['steps']}
     current = f"step_{test['steps'][0]['id']}"
-    failed_check = None
-    failed_reason = None
+    failed = None  # (step, check name, response) of the first failed check in the last step
     for _ in range(max_steps):
         if current not in steps:
             if current == 'pass':
                 return finish('COMPLETED', 'PASS')
-            if current == 'fail':
-                return finish('COMPLETED', 'FAIL', reason=failed_reason or REASONS.get(('fail', failed_check), 'ASSERTION_FAILED'))
-            if current == 'abort':
-                return finish('ABORTED', 'NOT_EVALUATED', reason=REASONS.get(('abort', failed_check), 'PRECONDITION_NOT_MET'))
-            return finish('ERROR', 'NOT_EVALUATED', reason='INVALID_BRANCH')
+            if current in ('fail', 'abort'):
+                failure = check_failure(*failed, platform, current) if failed else framework_failure(
+                    'ASSERTION_FAILED' if current == 'fail' else 'PRECONDITION_NOT_MET',
+                    'Step branched to ' + current)
+                if current == 'fail':
+                    return finish('COMPLETED', 'FAIL', failure)
+                return finish('ABORTED', 'NOT_EVALUATED', failure)
+            return finish('ERROR', 'NOT_EVALUATED', framework_failure('INVALID_BRANCH', 'Unknown branch target', current))
 
         step = steps[current]
         record = {'step_id': step['id'], 'actions': [], 'checks': []}
@@ -74,14 +75,14 @@ def run_platform_case(test, platform, executor=None, max_steps=100):
             record['actions'].append(detail)
             if not response.get('ok'):
                 record['status'] = 'ERROR'
-                return finish('ERROR', 'NOT_EVALUATED', error={
-                    'step_id': step['id'], 'action': name,
-                    'source': 'FRAMEWORK' if name == 'wait' else platform.get('providers', {}).get('actions', 'UNKNOWN').upper(),
+                source = 'FRAMEWORK' if name == 'wait' else platform.get('providers', {}).get('actions', 'UNKNOWN').upper()
+                return finish('ERROR', 'NOT_EVALUATED', action_failure(step, name, response, source), error={
+                    'step_id': step['id'], 'action': name, 'source': source,
                     'type': response.get('status', 'execution_error').upper(),
                     'message': response.get('error') or response.get('reason') or 'Action failed',
                     'http_status': response.get('http_status')})
 
-        all_pass = True
+        failed = None
         for check in step.get('checks', []):
             name = check['check']
             try:
@@ -92,23 +93,21 @@ def run_platform_case(test, platform, executor=None, max_steps=100):
             status = str(response.get('status', '')).lower()
             if status in ERROR_STATUSES:
                 record['status'] = 'ERROR'
-                return finish('ERROR', 'NOT_EVALUATED', error={
-                    'step_id': step['id'], 'check': name,
-                    'source': 'TAL' if name == 'bus_sleep' else platform.get('providers', {}).get('logs', 'UNKNOWN').upper(),
+                source = 'TAL' if name == 'bus_sleep' else platform.get('providers', {}).get('logs', 'UNKNOWN').upper()
+                failure = {**check_failure(step, name, response, platform, 'error'), 'source': source}
+                return finish('ERROR', 'NOT_EVALUATED', failure, error={
+                    'step_id': step['id'], 'check': name, 'source': source,
                     'type': status.upper(), 'message': response.get('reason') or response.get('error') or 'Check error',
                     'http_status': response.get('http_status')})
             if status in UNAVAILABLE_STATUSES:
                 record['status'] = 'INCONCLUSIVE'
-                return finish('COMPLETED', 'INCONCLUSIVE', reason='EVIDENCE_UNAVAILABLE',
-                              details={'step_id': step['id'], 'check': name, 'message': response.get('reason')})
-            if not response.get('ok', False):
-                all_pass = False
-                failed_check = name
-                failed_reason = response.get('reason_code') or response.get('reason') if response.get('reason_code') == 'ORDER_RESPONSE_MISSING' else None
-        record['status'] = 'PASS' if all_pass else 'FAIL'
-        if not all_pass:
-            record['failed_check'] = failed_check
-        current = step.get('on_all_pass' if all_pass else 'otherwise')
+                return finish('COMPLETED', 'INCONCLUSIVE', check_failure(step, name, response, platform, 'inconclusive'))
+            if not response.get('ok', False) and failed is None:
+                failed = (step, name, response)
+        record['status'] = 'FAIL' if failed else 'PASS'
+        if failed:
+            record['failed_check'] = failed[1]
+        current = step.get('otherwise' if failed else 'on_all_pass')
         if current is None:
-            return finish('ERROR', 'NOT_EVALUATED', reason='MISSING_BRANCH')
-    return finish('ERROR', 'NOT_EVALUATED', reason='STEP_LIMIT_EXCEEDED')
+            return finish('ERROR', 'NOT_EVALUATED', framework_failure('MISSING_BRANCH', 'Step has no branch target', f"step_{step['id']}"))
+    return finish('ERROR', 'NOT_EVALUATED', framework_failure('STEP_LIMIT_EXCEEDED', 'Step limit exceeded', str(max_steps)))

@@ -17,18 +17,51 @@ The current CLI remains dry-run only; live TAL writes and actual Serial2/DLT/ESO
 
 ## Result Contract
 
-| Situation | `execution_status` | `test_result` | `reason` |
+| Situation | `execution_status` | `test_result` | `reason` (= `failure.code`) |
 | --- | --- | --- | --- |
 | Dry run | `NOT_EXECUTED` | `NOT_EVALUATED` | `Dry run` |
-| All assertions pass | `COMPLETED` | `PASS` | Not required |
-| Bus sleep not reached after Step 2 | `ABORTED` | `NOT_EVALUATED` | `BUS_SLEEP_NOT_REACHED` |
-| TAL connection/API error | `ERROR` | `NOT_EVALUATED` | Error object with source and type |
-| Order response confirmed missing | `COMPLETED` | `FAIL` | `ORDER_RESPONSE_MISSING` |
-| Log sequence failed, cause not established | `COMPLETED` | `FAIL` | `LOG_SEQUENCE_FAILED` |
-| Evidence unavailable | `COMPLETED` | `INCONCLUSIVE` | `EVIDENCE_UNAVAILABLE` |
-| Action or configuration error | `ERROR` | `NOT_EVALUATED` | Error object with source and type |
+| All assertions pass | `COMPLETED` | `PASS` | Not present |
+| Expected log event missing | `COMPLETED` | `FAIL` | `<EVENT>_MISSING`, e.g. `ORDER_RESPONSE_MISSING` |
+| Other check failed, branch `fail` | `COMPLETED` | `FAIL` | `<CHECK>_FAILED` |
+| Check failed, branch `abort` (precondition) | `ABORTED` | `NOT_EVALUATED` | `<CHECK>_NOT_REACHED`, e.g. `BUS_SLEEP_NOT_REACHED` |
+| Evidence unavailable | `COMPLETED` | `INCONCLUSIVE` | `<CHECK>_UNAVAILABLE` |
+| Check provider error (e.g. TAL API) | `ERROR` | `NOT_EVALUATED` | `<CHECK>_ERROR` |
+| Action error | `ERROR` | `NOT_EVALUATED` | `<ACTION>_ERROR` |
+| Framework problem outside a step | `ERROR` / `INCONCLUSIVE` / `ABORTED` | `NOT_EVALUATED` / `INCONCLUSIVE` | e.g. `LOG_FILE_NOT_FOUND`, `NO_LOG_FILE`, `TESTER_CANCELLED`, `CONFIGURATION_ERROR` |
 
-A missing Order Response may only be reported as `ORDER_RESPONSE_MISSING` if the validator explicitly supplies `reason_code: ORDER_RESPONSE_MISSING`. A generic failed log-sequence assertion does not prove which event was missing.
+`<EVENT>_MISSING` names the first event of a `log_events_in_order` sequence that was not found after the previous matched events. If a check returns its own `reason_code`, that code is used instead of the derived one.
+
+## Failure Object
+
+Every result other than PASS and dry run contains a top-level `failure` object, built by `src/test_cases/failure.py` from the step, check, action and event names. No configuration in the test case is needed. All texts are English.
+
+| Field | Content |
+| --- | --- |
+| `step_id`, `step_name` | Step that caused the result (absent for framework problems) |
+| `check` or `action` | Name of the failing check or action |
+| `code` | Machine-readable cause, also copied to `reason` |
+| `reason` | Short English text, e.g. `order_response missing` |
+| `detail` | Context: last matched event, provider message, file path |
+| `expected_pattern` | Platform log pattern of the missing event (`log_events_in_order` only) |
+| `source`, `http_status` | Provider and HTTP status for errors |
+
+### Example: Order response missing
+
+```json
+{
+  "test_result": "FAIL",
+  "reason": "ORDER_RESPONSE_MISSING",
+  "failure": {
+    "step_id": 3,
+    "step_name": "Wake-Up and Verify Order Exchange",
+    "check": "log_events_in_order",
+    "code": "ORDER_RESPONSE_MISSING",
+    "reason": "order_response missing",
+    "detail": "'order_response' not found after 'order_request' (entry 81032, 2026-11-17T16:44:46.519)",
+    "expected_pattern": "OrderListDownloader: downloadOrderList: CTTargetOrderListCommand published successfully."
+  }
+}
+```
 
 ## Diagnostic Context
 
@@ -39,7 +72,7 @@ For each executed step, the `history` contains:
 - Named checks, observed values where available, and assertion outcomes.
 - `failed_check` for a failed assertion.
 
-A technical failure adds a top-level `error` object with `step_id`, `action` or `check`, `source`, `type`, `message`, and optional `http_status`. Avoid exposing secrets or full request payloads in error messages.
+In addition to `failure`, a technical failure keeps the top-level `error` object with `step_id`, `action` or `check`, `source`, `type`, `message`, and optional `http_status`. Avoid exposing secrets or full request payloads in error messages.
 
 ### Example: Bus sleep not reached
 
@@ -95,9 +128,10 @@ Run:
 
 ```powershell
 python -m unittest discover -s tests -p test_result_policy.py
+python -m unittest discover -s tests -p test_failure_reason.py
 ```
 
-Unit tests cover PASS, FAIL, ABORTED, TAL API ERROR, wait-action error, missing evidence, and dry run. They use fake providers; a real MQB bench is still required to verify actual TAL and log behavior.
+`test_failure_reason.py` covers the `failure` object for FAIL, ABORTED, INCONCLUSIVE and ERROR. Unit tests cover PASS, FAIL, ABORTED, TAL API ERROR, wait-action error, missing evidence, and dry run. They use fake providers; a real MQB bench is still required to verify actual TAL and log behavior.
 
 ## Related Documents
 

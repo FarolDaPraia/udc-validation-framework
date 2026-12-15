@@ -5,5 +5,5 @@
     "vehicle_wakeup": {"operation": "set_can_signal", "parameters": {"bus": "I-CAN", "message": "Klemmen_Status_01", "signal": "ZAS_Kl_S", "value": 1, "can_id": "0x3C0"}}
   },
   "checks": {"bus_sleep": {"operation": "get_can_bus_load", "bus": "I-CAN", "expected_numeric_load": 0}, "log_no_activity": {"duration_seconds": 30}, "log_events_in_order": {"timeout_seconds": 120}},
-  "log_events": {"order_request": "OrderListDownloader: downloadOrderList: COTargetOrderListEvent published successfully.", "order_response": "CTTargetOrderListCommand"}
+  "log_events": {"order_request": "OrderListDownloader: downloadOrderList: COTargetOrderListEvent published successfully.", "order_response": "OrderListDownloader: downloadOrderList: CTTargetOrderListCommand published successfully."}
 }
