@@ -72,7 +72,6 @@ udc-validation-framework/
 │   ├── export_logs.py                 # Log-Export Tool
 │   ├── check_tal_actions.py           # Überprüfung der konfigurierten Actions
 │   ├── run_platform_test_case.py      # Neuer Dry-Run mit Plattformauswahl
-│   ├── run_step_test_case.py      
 │   ├── run_tests.py   
 │   ├── show_logs.py  
 │   ├── stream_logs.py  
@@ -83,10 +82,8 @@ udc-validation-framework/
 ├── tests/                             # Unit Tests
 │   ├── __init__.py
 │   ├── test_action_registry.py
-│   ├── test_result_status.py
 │   ├── test_schema_validation.py
 │   ├── test_semantic_integration.py
-│   ├── test_step_execution.py
 │   ├── test_tal_adapter.py            # Unit Tests für den Adapter
 │   ├── test_tal_connection.py
 │   ├── test_test_case_manager.py
@@ -177,14 +174,12 @@ The registry lists conceptual action names and their required parameters. It als
 ### 6. Test Case Manager
 
 ```bash
-python -m unittest discover -s tests -p test_step_execution.py
-python -m unittest discover -s tests -p test_result_status.py
-python scripts/run_step_test_case.py config/test_cases/TC_80153350.json
+python -m unittest discover -s tests -p test_result_policy.py
+python -m unittest discover -s tests -p test_action_executor.py
+python scripts/run_platform_test_case.py config/test_cases/TC_80153350.json --platform MQB
 ```
 
-If your JSON remains at the repository root, use `TC_80153350.json` instead.
-
-The CLI intentionally runs in **dry-run** mode: it validates the JSON and enters Step 1, but reports `execution_status=NOT_EXECUTED`, `test_result=NOT_EVALUATED` because TAL/Serial2 evidence is not evaluated. It never sets Klemme S. The injected executor and branch runner are unit-tested with fake responses, including the Step 1 -> Step 2/3 branching and wait resolution.
+The CLI runs in **dry-run** mode by default: it validates the JSON and reports `execution_status=NOT_EXECUTED`, `test_result=NOT_EVALUATED` because TAL/Serial2 evidence is not evaluated. It never sets Klemme S. The step workflow (`platform_resolution.run_platform_case`) is unit-tested with fake responses, including the Step 1 -> Step 2/3 branching.
 
 *** Result contract ***
 
