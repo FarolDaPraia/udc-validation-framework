@@ -107,7 +107,7 @@ Ordered by risk to the correctness of a recommendation, then by Phase 1 scope.
 7. **Tester context and final rating.** Capture test run ID, vehicle, SW version, precondition confirmation (`BLOCKED`), manual observations, final result and comment. Keep `frameworkResult` and `finalResult` separate.
 8. **Persist the report.** Write `result.json` (and later Markdown/HTML) per test run.
 
-Points 1 to 6 change the evaluation logic. Points 7 and 8 extend the tester interface and the report format, and need agreement on the data model (§13 of 0100) first.
+Points 1 to 6 change the evaluation logic. Points 7 and 8 extend the tester interface and the report format, and need agreement on the data model first. The example in §13 of 0100 uses camelCase (`testCaseId`, `frameworkResult`), while the implemented result uses snake_case (`test_id`, `test_result`). One convention has to be chosen and applied to both documents.
 
 ### Technical debt found during review
 
