@@ -1,9 +1,11 @@
 """Schema and semantic checks for 0630 target format; no test execution."""
 import json
+import re
 from pathlib import Path
 
-ACTIONS = {'vehicle_sleep', 'vehicle_wakeup', 'wait'}
-CHECKS = {'bus_sleep', 'log_no_activity', 'log_events_in_order'}
+from .action_registry import ACTIONS, CHECKS, OPERATIONS, UNVERIFIED_OPERATION
+
+SCHEMA_PATH = Path(__file__).resolve().parents[2] / 'config' / 'test_case.schema.json'
 LOG_PROVIDERS = {'MQB': 'serial2', 'MEB': 'dlt', 'MQB_old': 'eso'}
 
 class ConfigurationError(ValueError):
@@ -31,15 +33,19 @@ def validate_case(test, schema_path=None):
         if step.get('on_all_pass') not in branches or ('checks' in step and step['checks'] and step.get('otherwise') not in branches):
             raise ConfigurationError(f'Invalid branch at step {step.get("id")}')
         for a in step.get('actions', []):
-            if a.get('action') not in ACTIONS:
-                raise ConfigurationError('Unsupported action')
+            definition = ACTIONS.get(a.get('action'))
+            if definition is None:
+                raise ConfigurationError(f'Unsupported action: {a.get("action")}')
+            missing = [p for p in definition.required if p not in a.get('parameters', {})]
+            if missing:
+                raise ConfigurationError(f'Missing parameter for {definition.name}: {", ".join(missing)}')
             if a['action'] == 'wait':
                 seconds = a.get('parameters', {}).get('seconds')
                 if type(seconds) not in (int, float) or not 0 <= seconds <= 3600:
                     raise ConfigurationError('Invalid wait seconds')
         for check in step.get('checks', []):
             if check.get('check') not in CHECKS:
-                raise ConfigurationError('Unsupported check')
+                raise ConfigurationError(f'Unsupported check: {check.get("check")}')
             if check['check'] == 'log_events_in_order':
                 parameters = check.get('parameters', {})
                 if not parameters.get('events'):
@@ -59,13 +65,12 @@ def validate_platform(test, config, selected, *, require_ready=False):
     for step in test['steps']:
         for action in step.get('actions', []):
             name = action['action']
-            if name == 'wait':
+            definition = ACTIONS.get(name)
+            if definition is None:
+                raise ConfigurationError(f'Unsupported action: {name}')
+            if definition.framework:
                 continue
-            mapping = config.get('actions', {}).get(name, {})
-            if not mapping.get('operation'):
-                raise ConfigurationError(f'Missing action mapping: {name}')
-            if require_ready and (mapping['operation'] != 'set_can_signal' or not {'bus','message','signal','value'} <= mapping.get('parameters', {}).keys()):
-                raise ConfigurationError(f'Unverified action mapping: {name}')
+            validate_action_mapping(name, config.get('actions', {}).get(name, {}), require_ready=require_ready)
         for check in step.get('checks', []):
             name = check['check']
             mapping = config.get('checks', {}).get(name, {})
@@ -82,5 +87,50 @@ def validate_platform(test, config, selected, *, require_ready=False):
                     if not pattern:
                         raise ConfigurationError(f'Missing event mapping: {event}')
                     if require_ready and 'PLACEHOLDER' in pattern:
+                        raise ConfigurationError(f'Unverified event mapping: {event}')
+                    try:
+                        re.compile(pattern)
+                    except re.error as exc:
+                        raise ConfigurationError(f'Invalid event pattern: {event}: {exc}') from exc
+    return True
+
+
+def validate_action_mapping(name, mapping, *, require_ready=False):
+    """A semantic action must map to a registered stimulus operation with
+    its required parameters. An unverified placeholder is accepted unless
+    require_ready is set."""
+    operation = mapping.get('operation')
+    if not operation:
+        raise ConfigurationError(f'Missing action mapping: {name}')
+    if operation == UNVERIFIED_OPERATION:
+        if require_ready:
+            raise ConfigurationError(f'Unverified action mapping: {name}')
+        return
+    definition = OPERATIONS.get(operation)
+    if definition is None:
+        raise ConfigurationError(f'Unknown operation for {name}: {operation}')
+    if definition.kind != 'stimulus':
+        raise ConfigurationError(f'Operation {operation} only reads and cannot perform {name}')
+    missing = [p for p in definition.required if p not in mapping.get('parameters', {})]
+    if missing:
+        raise ConfigurationError(f'Missing parameter for {name} ({operation}): {", ".join(missing)}')
+
+
+def validate_manual(test, config, selected):
+    """Rules for manual mode, checked before the tester starts.
+
+    Only Serial2 evidence is evaluated, so the platform must log to Serial2
+    and every evaluated event needs a verified pattern. Action mappings are
+    not required: nothing is sent to TAL in manual mode.
+    """
+    validate_platform(test, config, selected)
+    provider = config['providers']['logs']
+    if provider != 'serial2':
+        raise ConfigurationError(f'Manual mode requires Serial2 logs; {selected} uses {provider}')
+    for step in test['steps']:
+        for check in step.get('checks', []):
+            if check['check'] == 'log_events_in_order':
+                for event in check['parameters']['events']:
+                    if 'PLACEHOLDER' in config['log_events'][event]:
                         raise ConfigurationError(f'Unverified event mapping: {event}')
     return True

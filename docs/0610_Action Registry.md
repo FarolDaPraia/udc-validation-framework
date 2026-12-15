@@ -2,7 +2,9 @@
 
 ## Purpose
 
-The Action Registry defines the **supported action vocabulary** for JSON-based UDC test cases. It makes the permitted action names, providers, and required parameters discoverable and validates test configurations **before execution**.
+The Action Registry defines the **supported action vocabulary** for JSON-based UDC test cases. It makes the permitted action names, providers, and required parameters discoverable. `schema_validation.py` uses it to validate test cases and platform configurations **before execution**.
+
+It realizes the separation of `0400_Action Simulation Framework.md`: a test case names a semantic action (`vehicle_wakeup`, later e.g. `ignition_on`, `create_campaign`), the platform configuration maps it to a provider operation, and an adapter executes that operation.
 
 This document complements `0600_TEST_CASE_DEVELOPMENT.md`. The existing Action Simulation Framework remains responsible for executing actions; the registry is not a new execution framework.
 
@@ -13,7 +15,7 @@ Without a central definition, values such as `"type": "wait"`, `"provider": "tal
 The registry provides:
 
 - A discoverable list of action types and required parameters.
-- Early detection of unknown actions, invalid branches, and unresolved parameter references.
+- Early detection of unknown actions, unknown or unsuitable operations in a platform mapping, and missing parameters.
 - A stable test-case vocabulary independent of TAL endpoint paths.
 - A clear distinction between **defined**, **validated**, and **executable** actions.
 - A common extension point for TAL, backend API, and future providers.
@@ -22,27 +24,40 @@ The registry provides:
 
 | Location | Responsibility |
 | --- | --- |
-| `src/test_cases/action_registry.py` | Action names, provider association, required parameters, supported legacy TAL endpoint mappings, and static validation. |
-| `config/test_case.schema.json` | Structural JSON rules for test-case files. |
-| `config/test_cases/TC_80153350.json` | Actual test steps, branches, and platform-specific values. |
+| `src/test_cases/action_registry.py` | The vocabulary: semantic actions and checks (test case) and provider operations (platform configuration), each with required parameters. |
+| `src/test_cases/schema_validation.py` | Static validation of test cases and platform configurations against the registry, including the rules for manual mode. |
+| `config/test_case.schema.json` | Structural JSON rules for test-case files. Its action and check names must match the registry (checked by `tests/test_action_registry.py`). |
+| `config/test_cases/TC_80153350.json` | Actual test steps and branches, platform-neutral. |
+| `config/platforms/*.json` | Mapping of each semantic action to a provider operation and its parameters. |
 | `src/backends/tal_adapter.py` | TAL-specific action translation and dispatch for implemented operations. |
 | `src/backends/tal_client.py` | Generic TAL HTTP communication and response handling. |
 | `scripts/validate_test_case_config.py` | CLI for listing action definitions and checking JSON configuration. |
 | `scripts/check_tal_actions.py` | Existing dry-run inspection of configured TAL actions; **does not execute the test case**. |
 
-The JSON schema checks structure; `action_registry.py` performs additional semantic checks. Neither one proves that a TAL endpoint is deployed or that a test action can be executed.
+The JSON schema checks structure; `schema_validation.py` performs additional semantic checks. Neither one proves that a TAL endpoint is deployed or that a test action can be executed.
 
 ## Supported Action Vocabulary
 
-The initial registry defines the following actions:
+The registry has two levels. `python scripts/validate_test_case_config.py --list-actions` prints both.
 
-| Action | Provider | Required parameters | Implementation status |
-| --- | --- | --- | --- |
-| `wait` | Framework | `seconds` | Defined and statically validated; runtime step execution pending. |
-| `set_can_signal` | TAL | `bus`, `message`, `signal`, `value` | Defined; TAL adapter partially implemented; actual POST body mapping pending. |
-| `get_can_signal` | TAL | `bus`, `message`, `signal` | Defined; execution integration pending. |
-| `get_can_bus_load` | TAL | `bus` | Defined; generic GET client available, test-case execution integration pending. |
-| `backend_api_call` | Backend | `method`, `endpoint` | Defined for future extension; not yet implemented as a test action. |
+**Semantic actions** (`ACTIONS`, used in test cases):
+
+| Action | Executed by | Required parameters |
+| --- | --- | --- |
+| `vehicle_sleep` | Platform mapping | – |
+| `vehicle_wakeup` | Platform mapping | – |
+| `wait` | Framework (no mapping) | `seconds` |
+
+**Provider operations** (`OPERATIONS`, used in platform configurations):
+
+| Operation | Provider | Kind | Required parameters | Implementation status |
+| --- | --- | --- | --- | --- |
+| `set_can_signal` | TAL | stimulus | `bus`, `message`, `signal`, `value` | TAL adapter partially implemented; actual POST body mapping pending. |
+| `get_can_signal` | TAL | read | `bus`, `message`, `signal` | Execution integration pending. |
+| `get_can_bus_load` | TAL | read | `bus` | Generic GET client available, test-case execution integration pending. |
+| `backend_api_call` | Backend | stimulus | `method`, `endpoint` | Defined for future extension; not yet implemented. |
+
+A semantic action may only be mapped to a **stimulus** operation; a **read** operation observes the system and serves checks. A mapping `{"operation": "PLATFORM_ACTION_MAPPING_REQUIRED"}` marks a platform that is not yet verified: it is accepted for static validation and dry run, and rejected with `--require-ready`.
 
 These are **registry definitions**, not a list of completed runtime capabilities. Additional parameters may be required by a provider's concrete API operation.
 
@@ -76,35 +91,9 @@ Test Case JSON
 
 The TAL adapter would resolve this to the appropriate operation, for example `POST /can/bus/{bus_name}/signal`, using the verified TAL request schema. **The example is a target representation, not yet a fully executable action.**
 
-### Existing test-case format (retained for compatibility)
+### Former endpoint-oriented format (removed)
 
-The current `TC_80153350.json` uses an endpoint-oriented representation:
-
-```json
-{
-  "provider": "tal",
-  "method": "POST",
-  "endpoint": "/can/bus/{bus_name}/signal",
-  "target": {
-    "message": "$parameters.message",
-    "signal": "$parameters.signal",
-    "value": "$parameters.terminal_s_on"
-  }
-}
-```
-
-The registry also recognizes the existing framework wait action:
-
-```json
-{
-  "type": "wait",
-  "seconds": "$parameters.bus_sleep_wait_seconds"
-}
-```
-
-`$parameters.<name>` refers to a key in the test case's top-level `parameters` object. The static validator checks that references exist. Runtime resolution and execution remain separate responsibilities.
-
-**Migration principle:** Keep the current JSON format working while introducing generic action names. Do not silently rewrite existing test cases or mix both formats without a defined dispatch rule.
+Earlier test cases named TAL endpoints directly (`"provider": "tal"`, `"method"`, `"endpoint"`, `"target"`, `"type": "wait"`, `$parameters` references). This format is no longer supported. Test cases use the semantic actions of `0630_Test_Case_Schema.md` (`vehicle_sleep`, `vehicle_wakeup`, `wait`); the platform configuration maps them to the provider operations listed above.
 
 ## Test Case Validation
 
@@ -122,18 +111,18 @@ python scripts/validate_test_case_config.py --list-actions
 python scripts/validate_test_case_config.py config/test_cases/TC_80153350.json
 ```
 
-**Run the registry unit tests:**
+**Run the validation unit tests:**
 
 ```powershell
-pytest tests/test_action_registry.py
+pytest tests/test_action_registry.py tests/test_schema_validation.py tests/test_validate_before_test.py
 ```
 
-The validator checks supported action forms, required fields, known TAL method/endpoint pairs, parameter references, and branch destinations. It does **not** send HTTP requests, sleep, execute branches, or evaluate Serial2 logs.
+The validator checks the test case against `config/test_case.schema.json` and the semantic rules of `schema_validation.py`: actions and checks known to the registry, their required parameters, branch destinations, wait durations and `timeout_seconds`. `validate_platform_test_case.py` additionally checks that each action is mapped to a registered stimulus operation with its required parameters. It does **not** send HTTP requests, sleep, execute branches, or evaluate Serial2 logs.
 
 ## Adding a New Action
 
-1. Define the action name, provider, and required parameters in `action_registry.py`.
-2. Extend `test_case.schema.json` if the JSON structure changes.
+1. Add the semantic action to `ACTIONS` in `action_registry.py` and to the action `enum` in `test_case.schema.json` (the registry test fails if they differ). If it needs a new provider operation, add it to `OPERATIONS` with provider, kind and required parameters.
+2. Map the action in each platform configuration, or mark it `PLATFORM_ACTION_MAPPING_REQUIRED` until verified.
 3. Implement the action in the appropriate existing provider/adapter, reusing shared API clients.
 4. Connect the action to the existing Test Case Manager's dispatch mechanism.
 5. Add positive and negative unit tests, including unsupported or missing parameters.

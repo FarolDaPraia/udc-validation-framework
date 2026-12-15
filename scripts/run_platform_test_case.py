@@ -11,6 +11,7 @@ sys.path.insert(0, str(ROOT))
 from src.test_cases.manager import TestCaseManager
 from src.test_cases.action_executor import ActionExecutor
 from src.test_cases.failure import check_failure, framework_failure
+from src.test_cases.schema_validation import validate_manual, validate_platform
 
 
 def not_passed(base, execution, result, failure):
@@ -135,16 +136,20 @@ def main():
     try:
         test, platform = TestCaseManager.load_platform_test_case(
             args.test_case, args.platform, args.platform_dir)
+        # Validate before the test case is shown, so a configuration error
+        # is reported before the vehicle test, not after it.
         if args.mode == 'manual':
+            validate_manual(test, platform, args.platform)
             result = manual_run(test, platform, window)
         else:
+            validate_platform(test, platform, args.platform)
             result = TestCaseManager.run_platform_test_case(
                 test, platform, ActionExecutor(dry_run=True))
     except (ValueError, OSError, KeyError, EOFError, KeyboardInterrupt) as exc:
         if isinstance(exc, (EOFError, KeyboardInterrupt)):
             failure = framework_failure('TESTER_CANCELLED', 'Input interrupted', type(exc).__name__)
         else:
-            failure = framework_failure('CONFIGURATION_ERROR', 'Test case or platform configuration could not be loaded', str(exc))
+            failure = framework_failure('CONFIGURATION_ERROR', 'Test case or platform configuration cannot be used', str(exc))
         result = not_passed({}, 'ERROR', 'NOT_EVALUATED', failure)
         result['error'] = str(exc)
         print(json.dumps(result, indent=2, ensure_ascii=False))

@@ -253,13 +253,11 @@ class TestCaseManager:
     # New standalone step-based JSON support, without changing legacy test_cases.json.
     @staticmethod
     def load_step_test_case(path: str) -> Dict:
-        """Load and validate a single step-based test case (TC_80153350 format)."""
-        from .action_registry import validate_test_case
+        """Load a platform-neutral test case and check it against the schema (0630)."""
+        from .schema_validation import SCHEMA_PATH, validate_case
         with open(path, encoding='utf-8') as stream:
             config = json.load(stream)
-        errors = validate_test_case(config)
-        if errors:
-            raise ValueError('Invalid step test case: ' + '; '.join(errors))
+        validate_case(config, SCHEMA_PATH)
         return config
 
     @staticmethod
