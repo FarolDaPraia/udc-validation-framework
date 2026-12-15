@@ -8,7 +8,7 @@ TEST = {'test_id': '80153350', 'steps': [
     {'id': 1, 'name': 'Check Initial Bus Sleep', 'checks': [{'check': 'bus_sleep'}], 'on_all_pass': 'step_3', 'otherwise': 'step_2'},
     {'id': 2, 'name': 'Establish Bus Sleep', 'actions': [{'action': 'vehicle_sleep'}], 'checks': [{'check': 'bus_sleep'}], 'on_all_pass': 'step_3', 'otherwise': 'abort'},
     {'id': 3, 'name': 'Wake-Up and Verify Order Exchange', 'actions': [{'action': 'vehicle_wakeup'}],
-     'checks': [{'check': 'log_events_in_order', 'parameters': {'events': ['order_request', 'order_response']}}],
+     'checks': [{'check': 'log_events_in_order', 'parameters': {'events': ['order_request', 'order_response'], 'timeout_seconds': 120}}],
      'on_all_pass': 'pass', 'otherwise': 'fail'}]}
 PLATFORM = {'platform': 'MQB', 'providers': {'actions': 'tal', 'logs': 'serial2'},
             'log_events': {'order_request': 'COTargetOrderListEvent', 'order_response': 'CTTargetOrderListCommand'}}

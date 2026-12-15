@@ -77,7 +77,7 @@ The manual flow evaluates only what Serial2 can prove offline:
 
 | Check | Manual mode | Reason |
 | --- | --- | --- |
-| `log_events_in_order` | Evaluated | Sequence is visible in the Serial2 log |
+| `log_events_in_order` | Evaluated | Sequence and intervals (`timeout_seconds`) are visible in the Serial2 log |
 | `bus_sleep` | Not evaluated | Requires bus-load measurement (TAL/CANoe), not in Serial2 |
 | `log_no_activity` | Not evaluated | Requires a defined observation window |
 
@@ -100,7 +100,7 @@ Status against `0100_UDC_TestConcept_Fahrzeug_v01.md`: **done**, **partial** or 
 | Analysis window (§9.3, §9.6, §17.3, §17.4) | done | Tester session or `--start`/`--end`; marker events are not supported |
 | Evidence reference (§13) | partial | Serial2 entry `id` and timestamp per match; no `serial2://` reference yet |
 | Original evidence unchanged (§19) | partial | Not modified, but the database is not opened in read-only mode |
-| Time check (§11.4) | open | `timeout_seconds` is configured in `mqb.json` but not enforced |
+| Time check (§11.4) | done | Required `timeout_seconds` in the test case between consecutive events; `<EVENT>_TIMEOUT`. A deadline for the first event after the wake-up is not measurable in manual mode |
 | Absence check / `forbiddenEvents` (§11.2, Phase 1) | open | `serial2_validator` detects `Fatal`, but this is not part of the manual flow |
 | Tester context: test run ID, vehicle, SW version (§9.1, §13, §14) | open | Not requested |
 | Preconditions confirmed by tester, `BLOCKED` (§7, §12.2) | open | No `BLOCKED` result |
@@ -117,7 +117,7 @@ Ordered by risk to the correctness of a recommendation, then by Phase 1 scope.
 
 1. ~~**Analysis window.**~~ Done, see §4 "Analysis Window".
 2. **Evaluate all log checks of a test case.** List checks that cannot be evaluated (`bus_sleep`, `log_no_activity`) explicitly as "not evaluated" instead of skipping them silently. Today the evaluation stops after the first `log_events_in_order` check.
-3. **Enforce the time condition.** Apply `timeout_seconds` between consecutive events.
+3. ~~**Enforce the time condition.**~~ Done: `timeout_seconds` is required in the test case, see `0630` §5.
 4. **Absence check (`forbiddenEvents`).** Add as a rule and reuse the `Fatal` detection from `serial2_validator`.
 5. **Verify configuration before the tester starts.** Run the configuration rules of `schema_validation` (`validate_case`, `validate_platform`) before the test case is shown. An unresolved log pattern is then reported before the vehicle test, not after it.
 6. **Evidence reference and read-only access.** Report a `serial2://<session>.s2db/entry/<id>` reference (the entry `id` is already included) and open the database read-only.

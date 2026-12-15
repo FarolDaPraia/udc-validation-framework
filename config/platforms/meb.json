@@ -18,9 +18,6 @@
     },
     "log_no_activity": {
       "duration_seconds": 30
-    },
-    "log_events_in_order": {
-      "timeout_seconds": 120
     }
   },
   "log_events": {

@@ -23,6 +23,16 @@ def check_failure(step, check_name, response, platform, kind):
     """Describe why a check led to a non-PASS result."""
     failure = {'step_id': step['id'], 'step_name': step.get('name'), 'check': check_name}
     missing = response.get('missing_events') or []
+    late = response.get('late_event')
+
+    if kind == 'fail' and check_name == 'log_events_in_order' and late:
+        matches = response['matches']
+        reference, match = matches[-2], matches[-1]
+        detail = (f"'{late}' {match['elapsed_seconds']:g} s after '{reference['event']}' "
+                  f"(timeout {response['timeout_seconds']:g} s, entry {match.get('entry_id')}, {match.get('timestamp')})")
+        return {**failure, 'code': response.get('reason_code') or _code(late, 'timeout'),
+                'reason': f'{late} timeout', 'detail': detail,
+                'expected_pattern': platform.get('log_events', {}).get(late)}
 
     if kind == 'fail' and check_name == 'log_events_in_order' and missing:
         event = missing[0]

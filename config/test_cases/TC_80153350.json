@@ -6,7 +6,7 @@
   "steps": [
     {"id": 1, "name": "Check Initial Bus Sleep", "checks": [{"check": "bus_sleep"}, {"check": "log_no_activity"}], "on_all_pass": "step_3", "otherwise": "step_2"},
     {"id": 2, "name": "Establish Bus Sleep", "actions": [{"action": "vehicle_sleep"}, {"action": "wait", "parameters": {"seconds": 300}}], "checks": [{"check": "bus_sleep"}], "on_all_pass": "step_3", "otherwise": "abort"},
-    {"id": 3, "name": "Wake-Up and Verify Order Exchange", "actions": [{"action": "vehicle_wakeup"}], "checks": [{"check": "log_events_in_order", "parameters": {"events": ["order_request", "order_response"]}}], "on_all_pass": "pass", "otherwise": "fail"}
+    {"id": 3, "name": "Wake-Up and Verify Order Exchange", "actions": [{"action": "vehicle_wakeup"}], "checks": [{"check": "log_events_in_order", "parameters": {"events": ["order_request", "order_response"], "timeout_seconds": 120}}], "on_all_pass": "pass", "otherwise": "fail"}
   ],
   "postconditions": ["Preserve execution history and collected evidence"]
 }
