@@ -2,6 +2,7 @@
 import argparse
 import json
 import sys
+from datetime import datetime
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -28,12 +29,23 @@ def show_test_case(test, platform_name):
     print('Perform the test manually. No TAL/CANoe actions will be sent.')
 
 
-def validate_manual_evidence(test, platform, log_path):
-    """Validate only configured Serial2 log-event checks, never actions."""
+def analysis_window(start, end, source):
+    return {'start': start, 'end': end, 'source': source}
+
+
+def validate_manual_evidence(test, platform, log_path, window=None):
+    """Validate only configured Serial2 log-event checks, never actions.
+
+    window: analysis_window(...) dict; only entries received in it are evaluated.
+    """
     from src.test_cases.serial2_execution_bridge import Serial2EvidenceExecutor
 
     base = {'test_id': test['test_id'], 'platform': platform['platform'],
             'execution_mode': 'manual', 'log_file': str(log_path.resolve()), 'history': []}
+    if window:
+        base['analysis_window'] = {'start': window['start'].isoformat(timespec='milliseconds'),
+                                   'end': window['end'].isoformat(timespec='milliseconds'),
+                                   'source': window['source'], 'time_base': 'pc_datetime'}
     if platform.get('providers', {}).get('logs') != 'serial2':
         return not_passed(base, 'COMPLETED', 'INCONCLUSIVE', framework_failure(
             'SERIAL2_NOT_CONFIGURED', 'Serial2 validation is not configured for this platform'))
@@ -41,7 +53,8 @@ def validate_manual_evidence(test, platform, log_path):
         return not_passed(base, 'ERROR', 'NOT_EVALUATED', framework_failure(
             'INVALID_LOG_FORMAT', 'Expected a Serial2 .s2db file', log_path.suffix))
     try:
-        executor = Serial2EvidenceExecutor.from_s2db(log_path)
+        executor = Serial2EvidenceExecutor.from_s2db(
+            log_path, window=(window['start'], window['end']) if window else None)
     except Exception as exc:
         return not_passed(base, 'ERROR', 'NOT_EVALUATED', framework_failure(
             'LOG_READ_ERROR', 'Cannot read Serial2 log', str(exc)))
@@ -72,11 +85,22 @@ def validate_manual_evidence(test, platform, log_path):
         'NO_LOG_CHECK_CONFIGURED', 'No log_events_in_order check configured'))
 
 
-def manual_run(test, platform):
+def manual_run(test, platform, window=None, now=datetime.now):
+    """Guide the tester and evaluate the recorded log.
+
+    Without an explicit window, the analysis window runs from showing the
+    test case to the tester's ENTER, measured on this PC's clock.
+    """
     name = platform['platform']
     base = {'test_id': test['test_id'], 'platform': name, 'execution_mode': 'manual'}
     show_test_case(test, name)
+    start = now()
+    if window is None:
+        print(f'Analysis window started: {start.isoformat(sep=" ", timespec="seconds")}')
     answer = input('Press ENTER when finished, or type ABORT to cancel: ').strip()
+    if window is None:
+        window = analysis_window(start, now(), 'tester_session')
+        print(f'Analysis window ended:   {window["end"].isoformat(sep=" ", timespec="seconds")}')
     if answer.upper() == 'ABORT':
         return not_passed(base, 'ABORTED', 'NOT_EVALUATED', framework_failure(
             'TESTER_CANCELLED', 'Tester cancelled manual execution'))
@@ -88,7 +112,7 @@ def manual_run(test, platform):
     if not path.is_file():
         return not_passed(base, 'ERROR', 'NOT_EVALUATED', framework_failure(
             'LOG_FILE_NOT_FOUND', 'Log file not found', str(path)))
-    return validate_manual_evidence(test, platform, path)
+    return validate_manual_evidence(test, platform, path, window)
 
 
 def main():
@@ -97,12 +121,22 @@ def main():
     p.add_argument('--platform', required=True, choices=['MQB', 'MEB', 'MQB_old'])
     p.add_argument('--platform-dir', type=Path, default=ROOT / 'config' / 'platforms')
     p.add_argument('--mode', choices=['dry-run', 'manual'], default='dry-run')
+    p.add_argument('--start', type=datetime.fromisoformat,
+                   help='Manual mode: analysis window start (PC time, e.g. 2026-11-17T16:44:00). '
+                        'Default: when the test case is shown')
+    p.add_argument('--end', type=datetime.fromisoformat,
+                   help='Manual mode: analysis window end. Default: when the tester presses ENTER')
     args = p.parse_args()
+    if (args.start is None) != (args.end is None):
+        p.error('--start and --end must be given together')
+    if args.start and args.start > args.end:
+        p.error('--start must not be after --end')
+    window = analysis_window(args.start, args.end, 'command_line') if args.start else None
     try:
         test, platform = TestCaseManager.load_platform_test_case(
             args.test_case, args.platform, args.platform_dir)
         if args.mode == 'manual':
-            result = manual_run(test, platform)
+            result = manual_run(test, platform, window)
         else:
             result = TestCaseManager.run_platform_test_case(
                 test, platform, ActionExecutor(dry_run=True))

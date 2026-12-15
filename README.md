@@ -217,9 +217,17 @@ All platform configurations are accepted for **structural dry-run inspection**, 
 python scripts/run_platform_test_case.py config/test_cases/TC_80153350.json --platform MQB --mode manual
 ```
 
-Das Framework zeigt den Testfall an.
-Nach der manuellen Durchführung drückst du ENTER und gibst den Pfad zur Serial2-Logdatei ein.
-Da die automatische Validierung noch nicht angeschlossen ist, wird noch kein PASS oder FAIL vergeben.
+Das Framework zeigt den Testfall an und startet den Analysezeitraum.
+Nach der manuellen Durchführung drückst du ENTER (Ende des Analysezeitraums) und gibst den Pfad zur Serial2-Logdatei ein.
+Ausgewertet werden nur Log-Einträge aus diesem Zeitraum (PC-Empfangszeit). Das Ergebnis ist eine PASS-/FAIL-/INCONCLUSIVE-Empfehlung.
+
+Eine frühere Aufzeichnung wertest du mit einem eigenen Zeitraum aus:
+
+```bash
+python scripts/run_platform_test_case.py config/test_cases/TC_80153350.json --platform MQB --mode manual --start 2026-11-17T16:44:00 --end 2026-11-17T16:56:00
+```
+
+Details: [0110_Manual_Vehicle_Validation.md](docs/0110_Manual_Vehicle_Validation.md).
 
 ## Next integration work
 
