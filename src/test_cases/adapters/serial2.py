@@ -141,7 +141,7 @@ class Serial2Adapter:
 
                 return MatchResult(
                     matched=True,
-                    timestamp=log_entry.get('utc_datetime'),
+                    timestamp=log_entry.get('timestamp') or log_entry.get('utc_datetime'),
                     wait_time_seconds=wait_time,
                     entry=log_entry
                 )
@@ -188,7 +188,7 @@ class Serial2Adapter:
 
                     return MatchResult(
                         matched=True,
-                        timestamp=entry.utc_datetime,
+                        timestamp=entry.utc_datetime or entry.pc_datetime,
                         wait_time_seconds=wait_time,
                         entry=entry.to_dict() if hasattr(entry, 'to_dict') else None
                     )

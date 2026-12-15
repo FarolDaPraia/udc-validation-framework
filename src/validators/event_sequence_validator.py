@@ -36,7 +36,7 @@ def validate_events_in_order(entries, event_names, event_patterns, *, start=None
     for index, entry in enumerate(entries):
         if not isinstance(entry, dict):
             return _result('error', f'Invalid entry at index {index}')
-        timestamp = entry.get('utc_datetime')
+        timestamp = entry.get('timestamp') or entry.get('utc_datetime')
         if start is not None:
             if timestamp is None:
                 return _result('unavailable', 'Timestamp missing; cannot enforce test window')

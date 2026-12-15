@@ -84,7 +84,7 @@ class Serial2EvidenceExecutor:
                 continue
             if patterns[index].search(message):
                 matches.append({'event': events[index], 'entry_index': entry_index,
-                                'timestamp': entry.get('utc_datetime')})
+                                'timestamp': entry.get('timestamp')})
                 index += 1
                 if index == len(patterns):
                     return {'status': 'PASS', 'matches': matches}

@@ -17,6 +17,34 @@ import os
 from .filter import FilterConfig
 
 
+def valid_datetime(value) -> Optional[str]:
+    """Return a Serial2 datetime, or None if it is unset.
+
+    Serial2 writes the epoch ('1970-01-01T...', or 0) when the target clock
+    is not synchronised, so such values carry no absolute time.
+    """
+    if not value or (isinstance(value, str) and value.startswith('1970-01-01')):
+        return None
+    return value
+
+
+def _row_to_entry(row) -> Dict:
+    utc = valid_datetime(row['utcDateTime'])
+    return {
+        'id': row['id'],
+        'pc_datetime': valid_datetime(row['pcDateTime']),
+        'target_datetime': row['targetDateTime'],
+        'channel': row['channel'],
+        'level': row['logLevel'],
+        'module': row['module'],
+        'message': row['message'],
+        'utc_datetime': utc,
+        # Effective time: target UTC when set, else PC reception time
+        'timestamp': utc or valid_datetime(row['pcDateTime']),
+        'line_number': row['lineNumber']
+    }
+
+
 class Serial2LogParser:
     """Parse and filter Serial2 log database."""
 
@@ -61,7 +89,7 @@ class Serial2LogParser:
                        module, message, utcDateTime, lineNumber
                 FROM LogEntry
                 WHERE UPPER(module) LIKE ? OR UPPER(message) LIKE ?
-                ORDER BY utcDateTime
+                ORDER BY id
             """
             cursor.execute(query, (sql_pattern, sql_pattern))
         else:
@@ -70,25 +98,11 @@ class Serial2LogParser:
                        module, message, utcDateTime, lineNumber
                 FROM LogEntry
                 WHERE module LIKE ? OR message LIKE ?
-                ORDER BY utcDateTime
+                ORDER BY id
             """
             cursor.execute(query, (sql_pattern, sql_pattern))
 
-        results = []
-        for row in cursor.fetchall():
-            results.append({
-                'id': row['id'],
-                'pc_datetime': row['pcDateTime'],
-                'target_datetime': row['targetDateTime'],
-                'channel': row['channel'],
-                'level': row['logLevel'],
-                'module': row['module'],
-                'message': row['message'],
-                'utc_datetime': row['utcDateTime'],
-                'line_number': row['lineNumber']
-            })
-
-        return results
+        return [_row_to_entry(row) for row in cursor.fetchall()]
 
     def filter_by_config(self, filter_config: Dict) -> List[Dict]:
         """
@@ -133,7 +147,7 @@ class Serial2LogParser:
                    module, message, utcDateTime, lineNumber
             FROM LogEntry
             WHERE {where_clause}
-            ORDER BY utcDateTime
+            ORDER BY id
         """
 
         # Build parameter list
@@ -145,21 +159,7 @@ class Serial2LogParser:
 
         cursor.execute(query, params)
 
-        results = []
-        for row in cursor.fetchall():
-            results.append({
-                'id': row['id'],
-                'pc_datetime': row['pcDateTime'],
-                'target_datetime': row['targetDateTime'],
-                'channel': row['channel'],
-                'level': row['logLevel'],
-                'module': row['module'],
-                'message': row['message'],
-                'utc_datetime': row['utcDateTime'],
-                'line_number': row['lineNumber']
-            })
-
-        return results
+        return [_row_to_entry(row) for row in cursor.fetchall()]
 
     def get_module_stats(self) -> Dict[str, int]:
         """Get count of log entries per module."""
@@ -190,8 +190,8 @@ class Serial2LogParser:
             'by_level': {},
             'by_module': {},
             'date_range': {
-                'first': min((e['utc_datetime'] for e in entries if e['utc_datetime']), default=None),
-                'last': max((e['utc_datetime'] for e in entries if e['utc_datetime']), default=None)
+                'first': min((e['timestamp'] for e in entries if e.get('timestamp')), default=None),
+                'last': max((e['timestamp'] for e in entries if e.get('timestamp')), default=None)
             }
         }
 
@@ -313,7 +313,7 @@ def main():
         if entries:
             print("\n=== SAMPLE ENTRIES (First 3) ===")
             for i, entry in enumerate(entries[:3], 1):
-                print(f"\n{i}. [{entry['level']}] {entry['module']} - {entry['utc_datetime']}")
+                print(f"\n{i}. [{entry['level']}] {entry['module']} - {entry['timestamp']}")
                 print(f"   {entry['message'][:100]}...")
 
         # Export if requested
