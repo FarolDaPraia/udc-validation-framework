@@ -128,7 +128,7 @@ Points 1 to 6 change the evaluation logic. Points 7 and 8 extend the tester inte
 
 ### Technical debt found during review
 
-Resolved: `platform_execution.py` duplicated both the step workflow (`platform_resolution.run_platform_case`) and the configuration rules (`schema_validation`). It has been removed. `action_registry.py` contained a second, older test-case validator for the former endpoint-oriented format; it has been removed, so `schema_validation` is the only place for configuration rules.
+Resolved: `platform_execution.py` duplicated both the step workflow (`platform_resolution.run_platform_case`) and the configuration rules (`schema_validation`). It has been removed. `action_registry.py` contained a second, older test-case validator for the former endpoint-oriented format; it has been removed. `action_registry.py` is now the single action vocabulary, and `schema_validation` the only place for configuration rules.
 
 ## 8. Related Documents
 

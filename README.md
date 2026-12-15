@@ -33,7 +33,7 @@ udc-validation-framework/
 │   │   └── adapters/ 
 │   │       └── serial2.py             # Unterstützt Regex-Matching gegen Logeinträge und Logstreams   
 │   │   ├── action_executor.py         # Unterstützt TAL-Aktionen und Wait. Logchecks sind noch nicht integriert
-│   │   ├── action_registry.py         # Katalog der Provider-Operationen (TAL, Backend)
+│   │   ├── action_registry.py         # Vokabular: fachliche Aktionen/Checks und Provider-Operationen
 │   │   ├── schema_validation.py       # Prüft Testfall und Plattform-Config (Schema, Mappings, manueller Modus)
 │   │   ├── manager.py                 # Lädt Testfälle und enthält eine schrittbasierte Ausführungslogik
 │   │   ├── platform_resolution.py     # Verarbeitet Testschritte, Checks, Verzweigungen und Ergebnisstatus
@@ -85,6 +85,7 @@ udc-validation-framework/
 ├── tests/                             # Unit Tests (pytest, siehe pytest.ini)
 │   ├── conftest.py                    # Synthetische .s2db-Sessions
 │   ├── test_action_executor.py
+│   ├── test_action_registry.py        # Registry, Schema und Plattform-Mappings stimmen überein
 │   ├── test_dlt_adapter.py
 │   ├── test_event_timeout.py
 │   ├── test_failure_reason.py
@@ -164,17 +165,18 @@ python scripts/validate_test_case_config.py --list-actions
 python scripts/validate_test_case_config.py config/test_cases/TC_80153350.json
 ```
 
-The registry lists the provider operations and their required parameters. Test cases are validated by `schema_validation` against `config/test_case.schema.json`; it does **not** execute steps or send TAL commands.
+`src/test_cases/action_registry.py` is the vocabulary of the framework (see `docs/0610_Action Registry.md`). `schema_validation` checks test cases and platform configurations against it; it does **not** execute steps or send TAL commands.
 
-** Supported action definitions **
+**Semantic actions** (test case): `vehicle_sleep`, `vehicle_wakeup` (platform mapping), `wait(seconds)` (framework)
 
-- `wait(seconds)` (framework)
-- `set_can_signal(bus, message, signal, value)` (TAL)
-- `get_can_signal(bus, message, signal)` (TAL)
-- `get_can_bus_load(bus)` (TAL)
-- `backend_api_call(method, endpoint)` (backend, planned)
+**Provider operations** (platform configuration):
 
-**Status:** Static definitions only. TAL read operations and backend calls are not thereby implemented. This patch checks the existing legacy TAL endpoint form for the three known operations. Action dispatch, HTTP payload mapping, wait execution, and test branching are subsequent implementation tasks.
+- `set_can_signal(bus, message, signal, value)` (TAL, stimulus)
+- `get_can_signal(bus, message, signal)` (TAL, read)
+- `get_can_bus_load(bus)` (TAL, read)
+- `backend_api_call(method, endpoint)` (backend, stimulus, planned)
+
+**Status:** Static definitions only. TAL read operations and backend calls are not thereby implemented. Action dispatch and HTTP payload mapping are subsequent implementation tasks.
 
 ### 6. Test Case Manager
 
