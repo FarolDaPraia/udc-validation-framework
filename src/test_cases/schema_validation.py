@@ -1,7 +1,9 @@
 """Schema and semantic checks for 0630 target format; no test execution."""
 import json
+import re
 from pathlib import Path
 
+SCHEMA_PATH = Path(__file__).resolve().parents[2] / 'config' / 'test_case.schema.json'
 ACTIONS = {'vehicle_sleep', 'vehicle_wakeup', 'wait'}
 CHECKS = {'bus_sleep', 'log_no_activity', 'log_events_in_order'}
 LOG_PROVIDERS = {'MQB': 'serial2', 'MEB': 'dlt', 'MQB_old': 'eso'}
@@ -82,5 +84,29 @@ def validate_platform(test, config, selected, *, require_ready=False):
                     if not pattern:
                         raise ConfigurationError(f'Missing event mapping: {event}')
                     if require_ready and 'PLACEHOLDER' in pattern:
+                        raise ConfigurationError(f'Unverified event mapping: {event}')
+                    try:
+                        re.compile(pattern)
+                    except re.error as exc:
+                        raise ConfigurationError(f'Invalid event pattern: {event}: {exc}') from exc
+    return True
+
+
+def validate_manual(test, config, selected):
+    """Rules for manual mode, checked before the tester starts.
+
+    Only Serial2 evidence is evaluated, so the platform must log to Serial2
+    and every evaluated event needs a verified pattern. Action mappings are
+    not required: nothing is sent to TAL in manual mode.
+    """
+    validate_platform(test, config, selected)
+    provider = config['providers']['logs']
+    if provider != 'serial2':
+        raise ConfigurationError(f'Manual mode requires Serial2 logs; {selected} uses {provider}')
+    for step in test['steps']:
+        for check in step.get('checks', []):
+            if check['check'] == 'log_events_in_order':
+                for event in check['parameters']['events']:
+                    if 'PLACEHOLDER' in config['log_events'][event]:
                         raise ConfigurationError(f'Unverified event mapping: {event}')
     return True

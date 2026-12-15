@@ -1,7 +1,7 @@
 import json
 import unittest
 from pathlib import Path
-from src.test_cases.schema_validation import validate_case, validate_platform, ConfigurationError
+from src.test_cases.schema_validation import validate_case, validate_manual, validate_platform, ConfigurationError
 ROOT = Path(__file__).resolve().parents[1]
 class SchemaTests(unittest.TestCase):
     def setUp(self):
@@ -29,11 +29,23 @@ class SchemaTests(unittest.TestCase):
     def test_reject_missing_inactivity_duration(self):
         self.mqb['checks']['log_no_activity']={}
         with self.assertRaises(ConfigurationError):validate_platform(self.test,self.mqb,'MQB')
-    def test_semantic_test_case(self):
-        from src.test_cases.action_registry import validate_semantic_test_case
-        self.assertTrue(validate_semantic_test_case(self.test,self.mqb))
+    def test_reject_missing_event_mapping(self):
         self.mqb['log_events'].pop('order_response')
-        with self.assertRaises(ConfigurationError):validate_semantic_test_case(self.test,self.mqb)
+        with self.assertRaises(ConfigurationError):validate_platform(self.test,self.mqb,'MQB')
+    def test_reject_invalid_event_pattern(self):
+        self.mqb['log_events']['order_response']='CTTargetOrderList('
+        with self.assertRaisesRegex(ConfigurationError,'Invalid event pattern: order_response'):validate_platform(self.test,self.mqb,'MQB')
+    def test_manual_mqb(self):
+        self.assertTrue(validate_manual(self.test,self.mqb,'MQB'))
+    def test_manual_rejects_placeholder(self):
+        self.mqb['log_events']['order_response']='PLACEHOLDER'
+        with self.assertRaisesRegex(ConfigurationError,'Unverified event mapping: order_response'):validate_manual(self.test,self.mqb,'MQB')
+    def test_manual_requires_serial2(self):
+        meb=json.loads((ROOT/'config/platforms/meb.json').read_text())
+        with self.assertRaisesRegex(ConfigurationError,'requires Serial2 logs; MEB uses dlt'):validate_manual(self.test,meb,'MEB')
+    def test_manual_does_not_require_tal_mappings(self):
+        self.mqb['actions']['vehicle_wakeup']={'operation':'PLATFORM_ACTION_MAPPING_REQUIRED'}
+        self.assertTrue(validate_manual(self.test,self.mqb,'MQB'))
     def test_reject_invalid_wait(self):
         self.test['steps'][1]['actions'][1]['parameters']['seconds']=-1
         with self.assertRaises(ConfigurationError):validate_case(self.test,ROOT/'config/test_case.schema.json')

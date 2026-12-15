@@ -33,7 +33,8 @@ udc-validation-framework/
 │   │   └── adapters/ 
 │   │       └── serial2.py             # Unterstützt Regex-Matching gegen Logeinträge und Logstreams   
 │   │   ├── action_executor.py         # Unterstützt TAL-Aktionen und Wait. Logchecks sind noch nicht integriert
-│   │   ├── action_registry.py         # Validiert Aktionen und Testfallstrukturen
+│   │   ├── action_registry.py         # Katalog der Provider-Operationen (TAL, Backend)
+│   │   ├── schema_validation.py       # Prüft Testfall und Plattform-Config (Schema, Mappings, manueller Modus)
 │   │   ├── manager.py                 # Lädt Testfälle und enthält eine schrittbasierte Ausführungslogik
 │   │   ├── platform_resolution.py     # Verarbeitet Testschritte, Checks, Verzweigungen und Ergebnisstatus
 │   │   ├── reporter.py                # Erstellt JSON-Reports, verwendet aber ein älteres Ergebnismodell
@@ -82,16 +83,19 @@ udc-validation-framework/
 │   └── compare_logs.py                # Serial2 vs API Vergleich (TODO)
 │
 ├── tests/                             # Unit Tests (pytest, siehe pytest.ini)
+│   ├── conftest.py                    # Synthetische .s2db-Sessions
 │   ├── test_action_executor.py
-│   ├── test_action_registry.py
 │   ├── test_dlt_adapter.py
+│   ├── test_event_timeout.py
 │   ├── test_failure_reason.py
+│   ├── test_manual_analysis_window.py
 │   ├── test_result_policy.py
 │   ├── test_schema_validation.py
 │   ├── test_semantic_integration.py
 │   ├── test_serial2_timestamp.py
 │   ├── test_tal_adapter.py            # Unit Tests für den Adapter
-│   └── test_test_case_manager.py
+│   ├── test_test_case_manager.py
+│   └── test_validate_before_test.py   # Konfigurationsfehler vor dem Fahrzeugtest
 │
 ├── reports/                           # Generierte Validierungs-Reports
 │   └── .gitkeep
@@ -158,10 +162,9 @@ The original `Logical_openapi.json` was not available to this patch build for in
 ```bash
 python scripts/validate_test_case_config.py --list-actions
 python scripts/validate_test_case_config.py config/test_cases/TC_80153350.json
-pytest tests/test_action_registry.py
 ```
 
-The registry lists conceptual action names and their required parameters. It also validates the **existing** JSON format using `provider: tal`, `method`, `endpoint`, `target` and `type: wait`. It does **not** migrate your JSON, execute steps, send TAL commands, or change Serial2 validation.
+The registry lists the provider operations and their required parameters. Test cases are validated by `schema_validation` against `config/test_case.schema.json`; it does **not** execute steps or send TAL commands.
 
 ** Supported action definitions **
 
@@ -215,6 +218,9 @@ All platform configurations are accepted for **structural dry-run inspection**, 
 
 ```bash
 python scripts/run_platform_test_case.py config/test_cases/TC_80153350.json --platform MQB --mode manual
+
+python scripts/run_platform_test_case.py config/test_cases/TC_80153350.json --platform MQB --mode manual --start 2026-11-17T16:44:00 --end 2026-11-17T16:56:00
+
 ```
 
 Das Framework zeigt den Testfall an und startet den Analysezeitraum.
@@ -232,7 +238,7 @@ Details: [0110_Manual_Vehicle_Validation.md](docs/0110_Manual_Vehicle_Validation
 ## Next integration work
 
 1. Confirm the deployed TAL POST signal request schema and GET load response fields.
-2. Integrate semantic action/check dispatch with the existing `manager.py`, `action_registry.py`, and TAL adapter.
+2. Integrate semantic action/check dispatch with the existing `manager.py`, the provider operations in `action_registry.py`, and TAL adapter.
 3. Implement the real `bus_sleep` evidence check and log evidence interface, reusing Serial2 and adding DLT/ESO providers as needed.
 4. Replace event placeholders, define trace time correlation, and verify against the MQB bench before live actions.
 
