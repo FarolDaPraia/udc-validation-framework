@@ -1,0 +1,31 @@
+{
+  "platform": "MQB_old",
+  "providers": {
+    "actions": "tal",
+    "logs": "eso"
+  },
+  "actions": {
+    "vehicle_sleep": {
+      "operation": "PLATFORM_ACTION_MAPPING_REQUIRED"
+    },
+    "vehicle_wakeup": {
+      "operation": "PLATFORM_ACTION_MAPPING_REQUIRED"
+    }
+  },
+  "checks": {
+    "bus_sleep": {
+      "operation": "PLATFORM_CHECK_MAPPING_REQUIRED"
+    },
+    "log_no_activity": {
+      "duration_seconds": 30
+    },
+    "log_events_in_order": {
+      "timeout_seconds": 120
+    }
+  },
+  "log_events": {
+    "udc_activity": "ESO_UDC_ACTIVITY_PLACEHOLDER",
+    "order_request": "ESO_ORDER_REQUEST_PLACEHOLDER",
+    "order_response": "ESO_ORDER_RESPONSE_PLACEHOLDER"
+  }
+}

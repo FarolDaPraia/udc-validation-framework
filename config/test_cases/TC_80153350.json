@@ -1,0 +1,12 @@
+{
+  "test_id": "80153350", "name": "Order Request After Initialization",
+  "description": "Verify order requests after DCS initialization and backend connection",
+  "version": "1.0", "category": "initialization", "tags": ["udc", "orders"],
+  "preconditions": ["DCS initialized and backend connection available"],
+  "steps": [
+    {"id": 1, "name": "Check Initial Bus Sleep", "checks": [{"check": "bus_sleep"}, {"check": "log_no_activity"}], "on_all_pass": "step_3", "otherwise": "step_2"},
+    {"id": 2, "name": "Establish Bus Sleep", "actions": [{"action": "vehicle_sleep"}, {"action": "wait", "parameters": {"seconds": 300}}], "checks": [{"check": "bus_sleep"}], "on_all_pass": "step_3", "otherwise": "abort"},
+    {"id": 3, "name": "Wake-Up and Verify Order Exchange", "actions": [{"action": "vehicle_wakeup"}], "checks": [{"check": "log_events_in_order", "parameters": {"events": ["order_request", "order_response"]}}], "on_all_pass": "pass", "otherwise": "fail"}
+  ],
+  "postconditions": ["Preserve execution history and collected evidence"]
+}

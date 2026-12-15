@@ -61,13 +61,25 @@
 ### What's Running:
 1. ✅ LogStreamReader (Real-Time)
 2. ✅ PreFilter (99% drop)
-3. 🔄 Next: TestCaseValidator
+3. ✅ Auto-Detection for .env Configuration
+4. 🔄 Next: TestCaseValidator
 
 ### Next Steps:
-1. Build TestCaseValidator (State Machine)
-2. Test with Real Vehicle Data
-3. Validate Real-Time Performance
-4. **THEN:** Decide on Batch Mode
+1. ✅ **DONE:** Auto-Detection for system-specific log directories
+   - Script searches: `UDC_SERIAL2_LOG_DIR` → Project → `UDC_DB_PATH`
+   - Supports multiple laptops with different log paths
+   - Set `UDC_SERIAL2_LOG_DIR` in `.env` per laptop
+   
+2. **TODO:** When Serial2 is running
+   - Start Serial2.exe from `C:\IAV_Serial2_ForVWIF`
+   - Observe: Does it create `C:\Serial2\YYYY-MM-DD-HH_MM_SS/` structure?
+   - Verify: Auto-detection picks up new logs automatically
+   - Document: Confirm pattern is consistent (nested dirs)
+   
+2. Build TestCaseValidator (State Machine)
+3. Test with Real Vehicle Data
+4. Validate Real-Time Performance
+5. **THEN:** Decide on Batch Mode
 
 ---
 

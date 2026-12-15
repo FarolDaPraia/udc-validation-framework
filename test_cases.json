@@ -1,0 +1,339 @@
+{
+  "test_cases": [
+    {
+      "id": "TC-001-log-parsing-basic",
+      "name": "Basic Log Entry Parsing",
+      "description": "Validate parsing of basic log entries from Serial2 database",
+      "category": "log_parsing",
+      "priority": "high",
+      "input": {
+        "source": "database",
+        "query": "SELECT * FROM LogEntry WHERE module = 'SERIAL2' LIMIT 5"
+      },
+      "expected_output": {
+        "entry_count": 5,
+        "fields": ["id", "pcDateTime", "targetDateTime", "channel", "logLevel", "module", "message"],
+        "sample_data": {
+          "module": "SERIAL2",
+          "logLevel": "Info",
+          "message_contains": "VWIF Plugin"
+        }
+      },
+      "assertions": [
+        "All entries have valid timestamps",
+        "Channel ID matches database (5)",
+        "Message field is not empty"
+      ]
+    },
+    {
+      "id": "TC-002-timestamp-validation",
+      "name": "Timestamp Format Validation",
+      "description": "Verify ISO 8601 timestamp format in log entries",
+      "category": "data_validation",
+      "priority": "high",
+      "input": {
+        "source": "database",
+        "query": "SELECT pcDateTime, targetDateTime FROM LogEntry LIMIT 10"
+      },
+      "expected_output": {
+        "timestamp_format": "ISO8601",
+        "pattern": "\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}",
+        "min_date": "2026-09-30T09:55:44.000",
+        "max_date": "2026-09-30T10:00:00.000"
+      },
+      "assertions": [
+        "All pcDateTime entries match ISO 8601 format",
+        "All targetDateTime entries match ISO 8601 format",
+        "Timestamp values are within expected date range"
+      ]
+    },
+    {
+      "id": "TC-003-log-level-filtering",
+      "name": "Log Level Filtering",
+      "description": "Validate filtering by log level",
+      "category": "filtering",
+      "priority": "medium",
+      "input": {
+        "source": "database",
+        "query": "SELECT * FROM LogEntry WHERE logLevel = 'Info'"
+      },
+      "expected_output": {
+        "log_levels_found": ["Info"],
+        "entry_type": "info_only",
+        "min_entries": 1
+      },
+      "assertions": [
+        "All returned entries have logLevel = 'Info'",
+        "No other log levels present in results"
+      ]
+    },
+    {
+      "id": "TC-004-module-filtering",
+      "name": "Module-Based Filtering",
+      "description": "Test filtering log entries by module name",
+      "category": "filtering",
+      "priority": "medium",
+      "input": {
+        "source": "database",
+        "filter": {
+          "field": "module",
+          "operator": "contains",
+          "value": "HEALTHMAN"
+        }
+      },
+      "expected_output": {
+        "module_pattern": "HEALTHMAN.*",
+        "valid_modules": [
+          "HEALTHMAN",
+          "HEALTHMAN_MONITOR",
+          "HEALTHMAN_UTILS",
+          "HEALTHMAN_CHILD"
+        ]
+      },
+      "assertions": [
+        "All results contain HEALTHMAN in module name",
+        "Module names are valid per configuration"
+      ]
+    },
+    {
+      "id": "TC-005-channel-isolation",
+      "name": "Channel Isolation Test",
+      "description": "Verify entries are correctly isolated by channel",
+      "category": "isolation",
+      "priority": "medium",
+      "input": {
+        "source": "database",
+        "query": "SELECT DISTINCT channel FROM LogEntry"
+      },
+      "expected_output": {
+        "channels": [5],
+        "channel_count": 1
+      },
+      "assertions": [
+        "Only valid channels present in data",
+        "Channel 5 (GCM) is configured in Configuration table"
+      ]
+    },
+    {
+      "id": "TC-006-configuration-parsing",
+      "name": "Configuration XML Parsing",
+      "description": "Validate XML configuration parsing and extraction",
+      "category": "configuration",
+      "priority": "high",
+      "input": {
+        "source": "database",
+        "table": "Configuration",
+        "id": 1
+      },
+      "expected_output": {
+        "root_element": "Serial2",
+        "key_sections": [
+          "channels",
+          "general",
+          "processorlist",
+          "filterList"
+        ],
+        "channel_config": {
+          "name": "GCM",
+          "id": 5,
+          "port": 10001,
+          "host": "fd53:7cb8:383:4::1:1b5"
+        }
+      },
+      "assertions": [
+        "XML is valid and well-formed",
+        "Channel GCM has correct ID and port",
+        "Configuration contains all expected sections"
+      ]
+    },
+    {
+      "id": "TC-007-plugin-initialization",
+      "name": "Plugin Initialization Sequence",
+      "description": "Validate VWIF plugin initialization sequence in logs",
+      "category": "initialization",
+      "priority": "medium",
+      "input": {
+        "source": "database",
+        "query": "SELECT message FROM LogEntry WHERE message LIKE '%VWIF Plugin%' ORDER BY id"
+      },
+      "expected_output": {
+        "sequence": [
+          "VWIF Plugin: Starting Setup ...",
+          "VWIF Plugin: Initializing Common Code Base (CCB).",
+          "VWIF Plugin: Loading PlugIn configuration & options."
+        ],
+        "initialization_success": true
+      },
+      "assertions": [
+        "Initialization messages appear in correct order",
+        "All required initialization steps are logged",
+        "No initialization errors detected"
+      ]
+    },
+    {
+      "id": "TC-008-plugin-activation",
+      "name": "Plugin Activation Status Check",
+      "description": "Verify all expected plugins are activated",
+      "category": "plugin_status",
+      "priority": "medium",
+      "input": {
+        "source": "database",
+        "query": "SELECT message FROM LogEntry WHERE message LIKE '%logging: active'"
+      },
+      "expected_output": {
+        "active_plugins": [
+          "QCDM",
+          "CSR",
+          "DRLIB",
+          "SYSMON",
+          "TGI"
+        ],
+        "total_active": 5
+      },
+      "assertions": [
+        "All required plugins report active status",
+        "No inactive plugins in initialization phase"
+      ]
+    },
+    {
+      "id": "TC-009-filter-configuration-validation",
+      "name": "Filter Configuration Validation",
+      "description": "Validate filter configurations in XML",
+      "category": "configuration",
+      "priority": "medium",
+      "input": {
+        "source": "database",
+        "xpath": "//filterList[@name='OCU3 Filters']/filter"
+      },
+      "expected_output": {
+        "filter_count": 1,
+        "filter_names": ["OCU3 Filter"],
+        "filter_ids": [0],
+        "processors": [
+          "Colorize-Plugin",
+          "VWIF-Parser-Plugin",
+          "VW-Mlp-Plugin"
+        ]
+      },
+      "assertions": [
+        "Filter configuration is valid XML",
+        "All referenced processors exist",
+        "Filter date ranges are sensible"
+      ]
+    },
+    {
+      "id": "TC-010-data-integrity",
+      "name": "Database Integrity Check",
+      "description": "Perform data integrity validation across tables",
+      "category": "integrity",
+      "priority": "high",
+      "input": {
+        "source": "database",
+        "validation": "full_integrity_check"
+      },
+      "expected_output": {
+        "tables_checked": ["Configuration", "LogEntry"],
+        "corruption_detected": false,
+        "orphaned_records": 0,
+        "duplicate_ids": 0
+      },
+      "assertions": [
+        "No database corruption detected",
+        "All foreign key references are valid",
+        "No orphaned log entries"
+      ]
+    },
+    {
+      "id": "TC-011-verbose-logging",
+      "name": "Verbose Mode Logging",
+      "description": "Validate verbose logging output format",
+      "category": "logging",
+      "priority": "low",
+      "input": {
+        "mode": "full",
+        "verbose": true,
+        "source": "database"
+      },
+      "expected_output": {
+        "format_pattern": "#TARGETTIME#\\s+#MODULE#:\\d+\\s+#LOGLEVEL#:\\d+\\s+#LOGMESSAGE#",
+        "includes": [
+          "timestamp",
+          "module",
+          "log_level",
+          "message"
+        ]
+      },
+      "assertions": [
+        "All required fields present in output",
+        "Timestamp format is consistent",
+        "Message content is preserved"
+      ]
+    },
+    {
+      "id": "TC-012-error-handling",
+      "name": "Error Handling and Edge Cases",
+      "description": "Test handling of edge cases and error conditions",
+      "category": "error_handling",
+      "priority": "high",
+      "input": {
+        "scenarios": [
+          {
+            "name": "empty_query",
+            "query": "SELECT * FROM LogEntry WHERE 1=0"
+          },
+          {
+            "name": "invalid_module",
+            "query": "SELECT * FROM LogEntry WHERE module = 'NONEXISTENT'"
+          },
+          {
+            "name": "future_date",
+            "query": "SELECT * FROM LogEntry WHERE pcDateTime > '2100-01-01T00:00:00'"
+          }
+        ]
+      },
+      "expected_output": {
+        "empty_result_handling": "graceful",
+        "error_messages": "clear_and_actionable",
+        "fallback_behavior": "defined"
+      },
+      "assertions": [
+        "Empty results are handled gracefully",
+        "Error messages are user-friendly",
+        "No unhandled exceptions"
+      ]
+    }
+  ],
+  "metadata": {
+    "generated_from": "C:\\Users\\alexa\\github\\udc\\2026-09-30-09_55_37\\2026-09-30-09_55_37\\2026-09-30-09_55_37.s2db",
+    "database_type": "SQLite3",
+    "tables_analyzed": ["Configuration", "LogEntry"],
+    "total_entries": 10,
+    "timestamp": "2026-10-02T00:00:00Z",
+    "purpose": "test_case_reference",
+    "coverage": {
+      "categories": [
+        "log_parsing",
+        "data_validation",
+        "filtering",
+        "isolation",
+        "configuration",
+        "initialization",
+        "plugin_status",
+        "integrity",
+        "logging",
+        "error_handling"
+      ],
+      "total_test_cases": 12
+    }
+  },
+  "execution_notes": {
+    "how_to_run": "python scripts/run_tests.py --mode full --verbose --test-cases test_cases.json",
+    "expected_duration": "~2-5 minutes",
+    "dependencies": [
+      "sqlite3",
+      "Python 3.8+",
+      "pytest or unittest"
+    ],
+    "database_path": "C:\\Users\\alexa\\github\\udc\\2026-09-30-09_55_37\\2026-09-30-09_55_37\\2026-09-30-09_55_37.s2db"
+  }
+}
