@@ -21,6 +21,20 @@ def in_window(entry: Mapping, window: Tuple[datetime, datetime]) -> bool:
     return window[0] <= received <= window[1]
 
 
+def elapsed_seconds(earlier: Mapping, later: Mapping) -> Optional[float]:
+    """Seconds between two entries, measured on one time base.
+
+    Target UTC is used only when both entries have it; otherwise the PC
+    reception time. The two bases are never mixed.
+    """
+    for key in ('utc_datetime', 'pc_datetime'):
+        try:
+            return (datetime.fromisoformat(later.get(key)) - datetime.fromisoformat(earlier.get(key))).total_seconds()
+        except (TypeError, ValueError):
+            continue
+    return None
+
+
 class Serial2EvidenceExecutor:
     """Executor protocol compatible with platform_resolution.run_platform_case().
 
@@ -80,9 +94,15 @@ class Serial2EvidenceExecutor:
         return {**result, 'status': status.lower(), 'ok': status == 'PASS'}
 
     def _events_in_order(self, check, settings):
+        """Find the events in order; each must follow the previous one
+        within timeout_seconds. The first occurrence of each event counts,
+        so a late answer is not excused by a later retry."""
         events = check.get('parameters', {}).get('events', [])
+        timeout = check.get('parameters', {}).get('timeout_seconds')
         if not events:
             return {'status': 'ERROR', 'reason': 'No expected events configured'}
+        if type(timeout) not in (int, float) or timeout <= 0:
+            return {'status': 'ERROR', 'reason': 'No valid timeout_seconds configured'}
         patterns = []
         for event in events:
             expression = settings.get('log_events', {}).get(event)
@@ -94,13 +114,27 @@ class Serial2EvidenceExecutor:
                 return {'status': 'ERROR', 'reason': 'Invalid event regex', 'event': event, 'detail': str(exc)}
         matches = []
         index = 0
+        previous = None
         for entry_index, entry in enumerate(self.entries):
             message = entry.get('message', '')
             if not isinstance(message, str):
                 continue
             if patterns[index].search(message):
-                matches.append({'event': events[index], 'entry_index': entry_index,
-                                'entry_id': entry.get('id'), 'timestamp': entry.get('timestamp')})
+                match = {'event': events[index], 'entry_index': entry_index,
+                         'entry_id': entry.get('id'), 'timestamp': entry.get('timestamp')}
+                if previous is not None:
+                    elapsed = elapsed_seconds(previous, entry)
+                    if elapsed is None:
+                        return {'status': 'UNAVAILABLE', 'matches': matches,
+                                'reason': 'No timestamps to measure the interval to ' + events[index]}
+                    match['elapsed_seconds'] = round(elapsed, 3)
+                    matches.append(match)
+                    if elapsed > timeout:
+                        return {'status': 'FAIL', 'matches': matches, 'late_event': events[index],
+                                'timeout_seconds': timeout}
+                else:
+                    matches.append(match)
+                previous = entry
                 index += 1
                 if index == len(patterns):
                     return {'status': 'PASS', 'matches': matches}

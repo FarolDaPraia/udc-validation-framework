@@ -40,8 +40,13 @@ def validate_case(test, schema_path=None):
         for check in step.get('checks', []):
             if check.get('check') not in CHECKS:
                 raise ConfigurationError('Unsupported check')
-            if check['check'] == 'log_events_in_order' and not check.get('parameters', {}).get('events'):
-                raise ConfigurationError('Missing semantic log events')
+            if check['check'] == 'log_events_in_order':
+                parameters = check.get('parameters', {})
+                if not parameters.get('events'):
+                    raise ConfigurationError('Missing semantic log events')
+                timeout = parameters.get('timeout_seconds')
+                if type(timeout) not in (int, float) or not 0 < timeout <= 3600:
+                    raise ConfigurationError(f'Invalid timeout_seconds at step {step.get("id")}')
     return True
 
 
@@ -64,7 +69,8 @@ def validate_platform(test, config, selected, *, require_ready=False):
         for check in step.get('checks', []):
             name = check['check']
             mapping = config.get('checks', {}).get(name, {})
-            if not mapping:
+            # log_events_in_order is mapped through log_events; its timeout belongs to the test case
+            if not mapping and name != 'log_events_in_order':
                 raise ConfigurationError(f'Missing check mapping: {name}')
             if require_ready and name == 'bus_sleep' and (mapping.get('operation') != 'get_can_bus_load' or 'expected_numeric_load' not in mapping):
                 raise ConfigurationError('Unverified bus sleep mapping')

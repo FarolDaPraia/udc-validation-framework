@@ -121,10 +121,13 @@ The platform file may configure the same action name differently. The Action Reg
 {
   "check": "log_events_in_order",
   "parameters": {
-    "events": ["udc_activity", "order_request", "order_response"]
+    "events": ["udc_activity", "order_request", "order_response"],
+    "timeout_seconds": 120
   }
 }
 ```
+
+`timeout_seconds` is required for `log_events_in_order` (0 < value ≤ 3600), so every step that waits for log events has a defined end. Each event must occur within `timeout_seconds` after the previous event. The first occurrence of each event counts: an unanswered request is not excused by a later retry (retries are tested in a separate test case). The interval is measured on the target UTC time when both entries have it, otherwise on the PC reception time; the two are never mixed. The timeout is a requirement of the test, so it belongs to the test case, not to the platform configuration.
 
 Proposed generic checks:
 
@@ -132,7 +135,7 @@ Proposed generic checks:
 | --- | --- |
 | `bus_sleep` | Confirm the configured bus-sleep criterion. |
 | `log_no_activity` | Confirm no relevant log activity within the configured observation window. |
-| `log_events_in_order` | Confirm ordered occurrence of semantic events within the configured timeout. |
+| `log_events_in_order` | Confirm ordered occurrence of semantic events, each within `timeout_seconds` of the previous one. |
 
 These are **target registry/check names**, not currently implemented runtime handlers. The test case must not use `serial2_events_in_order`, `dlt_events_in_order`, or `eso_events_in_order` as separate platform-specific test logic.
 
@@ -146,7 +149,7 @@ A platform configuration supplies:
 | `providers.actions` | Default action provider, currently `tal` for the three target platforms. |
 | `providers.logs` | Log evidence provider: `serial2`, `dlt`, or `eso`. |
 | `actions` | Semantic action names mapped to concrete provider operations and parameters. |
-| `checks` | Criteria and timeouts for generic checks, including bus-sleep and inactivity. |
+| `checks` | Criteria for generic checks, including bus-sleep and the inactivity duration. `log_events_in_order` needs no entry: its events are resolved through `log_events`, its timeout comes from the test case. |
 | `log_events` | Semantic event names mapped to provider-specific patterns or parser rules. |
 
 TAL service URL, authentication, and secrets should remain in the existing environment/connection configuration, not in the reusable test case or committed platform files.
@@ -169,8 +172,7 @@ TAL service URL, authentication, and secrets should remain in the existing envir
   },
   "checks": {
     "bus_sleep": {"operation": "get_can_bus_load", "bus": "I-CAN", "expected_numeric_load": 0},
-    "log_no_activity": {"duration_seconds": 30},
-    "log_events_in_order": {"timeout_seconds": 120}
+    "log_no_activity": {"duration_seconds": 30}
   },
   "log_events": {
     "udc_activity": "ACTIVITY_PLACEHOLDER",
@@ -180,7 +182,7 @@ TAL service URL, authentication, and secrets should remain in the existing envir
 }
 ```
 
-The MQB signal and bus mapping reflect the PoC assumptions. The 30-second inactivity window and 120-second response timeout are provisional. TAL request/response details still require bench verification. **Numeric `0` must not be confused with JSON `null`, missing load data, or a transport error.**
+The MQB signal and bus mapping reflect the PoC assumptions. The 30-second inactivity window is provisional. TAL request/response details still require bench verification. **Numeric `0` must not be confused with JSON `null`, missing load data, or a transport error.**
 
 ### MEB example
 
@@ -194,8 +196,7 @@ The MQB signal and bus mapping reflect the PoC assumptions. The 30-second inacti
   },
   "checks": {
     "bus_sleep": {"operation": "PLATFORM_CHECK_MAPPING_REQUIRED"},
-    "log_no_activity": {"duration_seconds": 30},
-    "log_events_in_order": {"timeout_seconds": 120}
+    "log_no_activity": {"duration_seconds": 30}
   },
   "log_events": {
     "udc_activity": "DLT_ACTIVITY_PLACEHOLDER",
@@ -217,8 +218,7 @@ The MQB signal and bus mapping reflect the PoC assumptions. The 30-second inacti
   },
   "checks": {
     "bus_sleep": {"operation": "PLATFORM_CHECK_MAPPING_REQUIRED"},
-    "log_no_activity": {"duration_seconds": 30},
-    "log_events_in_order": {"timeout_seconds": 120}
+    "log_no_activity": {"duration_seconds": 30}
   },
   "log_events": {
     "udc_activity": "ESO_ACTIVITY_PLACEHOLDER",
@@ -301,7 +301,7 @@ The generic validator resolves `order_request` to the platform's pattern and eva
       "checks": [
         {
           "check": "log_events_in_order",
-          "parameters": {"events": ["udc_activity", "order_request", "order_response"]}
+          "parameters": {"events": ["udc_activity", "order_request", "order_response"], "timeout_seconds": 120}
         }
       ],
       "on_all_pass": "pass",

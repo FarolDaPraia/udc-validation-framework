@@ -22,6 +22,7 @@ The current CLI remains dry-run only; live TAL writes and actual Serial2/DLT/ESO
 | Dry run | `NOT_EXECUTED` | `NOT_EVALUATED` | `Dry run` |
 | All assertions pass | `COMPLETED` | `PASS` | Not present |
 | Expected log event missing | `COMPLETED` | `FAIL` | `<EVENT>_MISSING`, e.g. `ORDER_RESPONSE_MISSING` |
+| Log event later than `timeout_seconds` | `COMPLETED` | `FAIL` | `<EVENT>_TIMEOUT`, e.g. `ORDER_RESPONSE_TIMEOUT` |
 | Other check failed, branch `fail` | `COMPLETED` | `FAIL` | `<CHECK>_FAILED` |
 | Check failed, branch `abort` (precondition) | `ABORTED` | `NOT_EVALUATED` | `<CHECK>_NOT_REACHED`, e.g. `BUS_SLEEP_NOT_REACHED` |
 | Evidence unavailable | `COMPLETED` | `INCONCLUSIVE` | `<CHECK>_UNAVAILABLE` |
@@ -29,7 +30,7 @@ The current CLI remains dry-run only; live TAL writes and actual Serial2/DLT/ESO
 | Action error | `ERROR` | `NOT_EVALUATED` | `<ACTION>_ERROR` |
 | Framework problem outside a step | `ERROR` / `INCONCLUSIVE` / `ABORTED` | `NOT_EVALUATED` / `INCONCLUSIVE` | e.g. `LOG_FILE_NOT_FOUND`, `NO_LOG_FILE`, `TESTER_CANCELLED`, `CONFIGURATION_ERROR` |
 
-`<EVENT>_MISSING` names the first event of a `log_events_in_order` sequence that was not found after the previous matched events. If a check returns its own `reason_code`, that code is used instead of the derived one.
+`<EVENT>_MISSING` names the first event of a `log_events_in_order` sequence that was not found after the previous matched events. `<EVENT>_TIMEOUT` names the first event that was found, but more than `timeout_seconds` after the previous event; the detail gives the measured interval. If a check returns its own `reason_code`, that code is used instead of the derived one.
 
 ## Failure Object
 
@@ -42,7 +43,7 @@ Every result other than PASS and dry run contains a top-level `failure` object, 
 | `code` | Machine-readable cause, also copied to `reason` |
 | `reason` | Short English text, e.g. `order_response missing` |
 | `detail` | Context: last matched event, provider message, file path |
-| `expected_pattern` | Platform log pattern of the missing event (`log_events_in_order` only) |
+| `expected_pattern` | Platform log pattern of the missing or late event (`log_events_in_order` only) |
 | `source`, `http_status` | Provider and HTTP status for errors |
 
 ### Example: Order response missing
