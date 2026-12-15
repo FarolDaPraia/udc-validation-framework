@@ -50,13 +50,13 @@ These are proposed configuration additions, not a new project layout.
 
 ### Platform selection
 
-The execution interface should accept a platform explicitly:
+The execution interface accepts a platform explicitly:
 
 ```powershell
-python scripts/run_step_test_case.py config/test_cases/TC_80153350.json --platform MQB
+python scripts/run_platform_test_case.py config/test_cases/TC_80153350.json --platform MQB
 ```
 
-Other valid configured selections are `MEB` and `MQB_old`. The CLI option and platform loading are **target behavior**, not yet implemented in the current dry-run runner.
+Other valid selections are `MEB` and `MQB_old`.
 
 ## 3. Test Case Structure
 
