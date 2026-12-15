@@ -28,6 +28,17 @@ def valid_datetime(value) -> Optional[str]:
     return value
 
 
+def open_read_only(db_path) -> sqlite3.Connection:
+    """Open a Serial2 database without any possibility to modify it.
+
+    Serial2 uses WAL mode: a read-write connection may checkpoint the WAL
+    into the .s2db when it closes, which would change the original evidence.
+    """
+    conn = sqlite3.connect(Path(db_path).resolve().as_uri() + '?mode=ro', uri=True)
+    conn.row_factory = sqlite3.Row
+    return conn
+
+
 def _row_to_entry(row) -> Dict:
     utc = valid_datetime(row['utcDateTime'])
     return {
@@ -52,8 +63,7 @@ class Serial2LogParser:
         self.db_path = Path(db_path)
         if not self.db_path.exists():
             raise FileNotFoundError(f"Database not found: {db_path}")
-        self.conn = sqlite3.connect(str(self.db_path))
-        self.conn.row_factory = sqlite3.Row
+        self.conn = open_read_only(self.db_path)
 
     def __del__(self):
         if hasattr(self, 'conn'):

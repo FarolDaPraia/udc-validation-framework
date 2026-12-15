@@ -13,7 +13,7 @@ TEST = {'test_id': '80153350', 'steps': [
 PLATFORM = {'platform': 'MQB', 'providers': {'actions': 'tal', 'logs': 'serial2'},
             'log_events': {'order_request': 'COTargetOrderListEvent', 'order_response': 'CTTargetOrderListCommand'}}
 SEQUENCE_FAIL = {'ok': False, 'status': 'fail', 'missing_events': ['order_response'],
-                 'matches': [{'event': 'order_request', 'entry_index': 81032, 'timestamp': '2026-11-17T16:44:46.519'}]}
+                 'matches': [{'event': 'order_request', 'entry_id': 81032, 'timestamp': '2026-11-17T16:44:46.519'}]}
 
 
 class FakeExecutor:

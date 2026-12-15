@@ -54,7 +54,8 @@ A test case never contains log texts, signals or platform names. A new platform 
 
 Evidence handling that every manual evaluation relies on:
 
-- Serial2 data is read only, never written back.
+- Serial2 data is opened read-only (SQLite `mode=ro`). Serial2 writes in WAL mode; a read-write connection could checkpoint the WAL into the `.s2db` on close and so change the original evidence.
+- Every match carries an evidence reference `serial2://<file>.s2db/entry/<id>`; together with its timestamp it locates the entry in the Serial2 viewer.
 - Entries are evaluated in reception order (`id`).
 - If the target clock is not set, the PC reception time is used as timestamp (see PR #7).
 
@@ -98,8 +99,8 @@ Status against `0100_UDC_TestConcept_Fahrzeug_v01.md`: **done**, **partial** or 
 | Missing data clearly marked (§19) | done | `INCONCLUSIVE`, `NO_LOG_FILE`, `LOG_READ_ERROR` |
 | Existence check (§11.1) | partial | Possible as a sequence with one event; no separate rule type |
 | Analysis window (§9.3, §9.6, §17.3, §17.4) | done | Tester session or `--start`/`--end`; marker events are not supported |
-| Evidence reference (§13) | partial | Serial2 entry `id` and timestamp per match; no `serial2://` reference yet |
-| Original evidence unchanged (§19) | partial | Not modified, but the database is not opened in read-only mode |
+| Evidence reference (§13) | done | `serial2://<file>.s2db/entry/<id>` and timestamp per match and in the `failure` object |
+| Original evidence unchanged (§19) | done | Database opened read-only (`mode=ro`) |
 | Time check (§11.4) | done | Required `timeout_seconds` in the test case between consecutive events; `<EVENT>_TIMEOUT`. A deadline for the first event after the wake-up is not measurable in manual mode |
 | Absence check / `forbiddenEvents` (§11.2, Phase 1) | open | `serial2_validator` detects `Fatal`, but this is not part of the manual flow |
 | Tester context: test run ID, vehicle, SW version (§9.1, §13, §14) | open | Not requested |
@@ -120,7 +121,7 @@ Ordered by risk to the correctness of a recommendation, then by Phase 1 scope.
 3. ~~**Enforce the time condition.**~~ Done: `timeout_seconds` is required in the test case, see `0630` §5.
 4. **Absence check (`forbiddenEvents`).** Deferred until logs with the relevant use cases are available. Log levels are not a usable criterion: a successful session (17.11.2026, 12 minutes) contains 233 `Fatal` and about 135 000 `Error` entries. Forbidden events are therefore named semantic events with platform patterns, like the expected events.
 5. ~~**Verify configuration before the tester starts.**~~ Done: `CONFIGURATION_ERROR` is reported before the test case is shown, see §4.
-6. **Evidence reference and read-only access.** Report a `serial2://<session>.s2db/entry/<id>` reference (the entry `id` is already included) and open the database read-only.
+6. ~~**Evidence reference and read-only access.**~~ Done, see §4.
 7. **Tester context and final rating.** Capture test run ID, vehicle, SW version, precondition confirmation (`BLOCKED`), manual observations, final result and comment. Keep `frameworkResult` and `finalResult` separate.
 8. **Persist the report.** Write `result.json` (and later Markdown/HTML) per test run.
 

@@ -19,6 +19,13 @@ def _detail(response):
     return response.get('reason') or response.get('error') or response.get('message')
 
 
+def _with_evidence(failure, match):
+    """Add the evidence reference of the entry the failure points to."""
+    if match and match.get('evidence'):
+        failure['evidence'] = match['evidence']
+    return failure
+
+
 def check_failure(step, check_name, response, platform, kind):
     """Describe why a check led to a non-PASS result."""
     failure = {'step_id': step['id'], 'step_name': step.get('name'), 'check': check_name}
@@ -30,23 +37,22 @@ def check_failure(step, check_name, response, platform, kind):
         reference, match = matches[-2], matches[-1]
         detail = (f"'{late}' {match['elapsed_seconds']:g} s after '{reference['event']}' "
                   f"(timeout {response['timeout_seconds']:g} s, entry {match.get('entry_id')}, {match.get('timestamp')})")
-        return {**failure, 'code': response.get('reason_code') or _code(late, 'timeout'),
-                'reason': f'{late} timeout', 'detail': detail,
-                'expected_pattern': platform.get('log_events', {}).get(late)}
+        return _with_evidence({**failure, 'code': response.get('reason_code') or _code(late, 'timeout'),
+                               'reason': f'{late} timeout', 'detail': detail,
+                               'expected_pattern': platform.get('log_events', {}).get(late)}, match)
 
     if kind == 'fail' and check_name == 'log_events_in_order' and missing:
         event = missing[0]
         matches = response.get('matches') or []
-        if matches:
-            last = matches[-1]
-            entry = last.get('entry_id', last.get('entry_index'))
+        last = matches[-1] if matches else None
+        if last:
             detail = (f"'{event}' not found after '{last.get('event')}' "
-                      f"(entry {entry}, {last.get('timestamp')})")
+                      f"(entry {last.get('entry_id')}, {last.get('timestamp')})")
         else:
             detail = f"'{event}' not found in log"
-        return {**failure, 'code': response.get('reason_code') or _code(event, 'missing'),
-                'reason': f'{event} missing', 'detail': detail,
-                'expected_pattern': platform.get('log_events', {}).get(event)}
+        return _with_evidence({**failure, 'code': response.get('reason_code') or _code(event, 'missing'),
+                               'reason': f'{event} missing', 'detail': detail,
+                               'expected_pattern': platform.get('log_events', {}).get(event)}, last)
 
     suffix, text = {
         'fail': ('failed', 'failed'),
