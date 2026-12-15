@@ -5,6 +5,7 @@ entries (dicts) from the existing reader. No hardware actions are simulated.
 """
 import re
 from datetime import datetime
+from pathlib import Path
 from typing import Iterable, Mapping, Optional, Tuple
 
 
@@ -42,9 +43,18 @@ class Serial2EvidenceExecutor:
     with actions, use the actual action executor, not this evidence-only bridge.
     """
 
-    def __init__(self, entries: Iterable[Mapping], window: Optional[Tuple[datetime, datetime]] = None):
+    def __init__(self, entries: Iterable[Mapping], window: Optional[Tuple[datetime, datetime]] = None,
+                 source: Optional[str] = None):
+        """source: .s2db file name, used in the evidence reference of each match."""
         self.window = window
+        self.source = source
         self.entries = [e for e in entries if window is None or in_window(e, window)]
+
+    def evidence(self, entry: Mapping) -> Optional[str]:
+        """Reference to one Serial2 entry (0100 §13), e.g. serial2://session.s2db/entry/4711."""
+        if self.source is None or entry.get('id') is None:
+            return None
+        return f"serial2://{self.source}/entry/{entry['id']}"
 
     @classmethod
     def from_s2db(cls, db_path, pattern="*", window=None):
@@ -61,7 +71,7 @@ class Serial2EvidenceExecutor:
             entries = parser.filter_logs(pattern)
         finally:
             parser.conn.close()
-        return cls(entries, window)
+        return cls(entries, window, Path(db_path).name)
 
     def execute(self, action, mapping):
         return {
@@ -115,13 +125,15 @@ class Serial2EvidenceExecutor:
         matches = []
         index = 0
         previous = None
-        for entry_index, entry in enumerate(self.entries):
+        for entry in self.entries:
             message = entry.get('message', '')
             if not isinstance(message, str):
                 continue
             if patterns[index].search(message):
-                match = {'event': events[index], 'entry_index': entry_index,
-                         'entry_id': entry.get('id'), 'timestamp': entry.get('timestamp')}
+                match = {'event': events[index], 'entry_id': entry.get('id'), 'timestamp': entry.get('timestamp')}
+                reference = self.evidence(entry)
+                if reference:
+                    match['evidence'] = reference
                 if previous is not None:
                     elapsed = elapsed_seconds(previous, entry)
                     if elapsed is None:

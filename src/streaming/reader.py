@@ -12,7 +12,7 @@ from dataclasses import dataclass
 from datetime import datetime
 import logging
 
-from src.serial2.parser import valid_datetime
+from src.serial2.parser import open_read_only, valid_datetime
 
 logger = logging.getLogger(__name__)
 
@@ -107,8 +107,7 @@ class LogStreamReader:
         if self.conn is not None:
             return
 
-        self.conn = sqlite3.connect(str(self.db_path))
-        self.conn.row_factory = sqlite3.Row
+        self.conn = open_read_only(self.db_path)
         self.conn.isolation_level = None  # Autocommit mode
         logger.info(f"Connected to {self.db_path}")
 

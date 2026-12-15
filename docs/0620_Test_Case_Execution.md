@@ -44,6 +44,7 @@ Every result other than PASS and dry run contains a top-level `failure` object, 
 | `reason` | Short English text, e.g. `order_response missing` |
 | `detail` | Context: last matched event, provider message, file path |
 | `expected_pattern` | Platform log pattern of the missing or late event (`log_events_in_order` only) |
+| `evidence` | Reference to the log entry the failure points to, e.g. `serial2://<file>.s2db/entry/81032`: the late event for `<EVENT>_TIMEOUT`, the last matched event for `<EVENT>_MISSING` |
 | `source`, `http_status` | Provider and HTTP status for errors |
 
 ### Example: Order response missing
@@ -59,7 +60,8 @@ Every result other than PASS and dry run contains a top-level `failure` object, 
     "code": "ORDER_RESPONSE_MISSING",
     "reason": "order_response missing",
     "detail": "'order_response' not found after 'order_request' (entry 81032, 2026-11-17T16:44:46.519)",
-    "expected_pattern": "OrderListDownloader: downloadOrderList: CTTargetOrderListCommand published successfully."
+    "expected_pattern": "OrderListDownloader: downloadOrderList: CTTargetOrderListCommand published successfully.",
+    "evidence": "serial2://2026-11-17-16_44_39.s2db/entry/81032"
   }
 }
 ```
