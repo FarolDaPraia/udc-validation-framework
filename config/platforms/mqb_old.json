@@ -21,7 +21,6 @@
     }
   },
   "log_events": {
-    "udc_activity": "ESO_UDC_ACTIVITY_PLACEHOLDER",
     "order_request": "ESO_ORDER_REQUEST_PLACEHOLDER",
     "order_response": "ESO_ORDER_RESPONSE_PLACEHOLDER"
   }

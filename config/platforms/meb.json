@@ -21,7 +21,6 @@
     }
   },
   "log_events": {
-    "udc_activity": "DLT_UDC_ACTIVITY_PLACEHOLDER",
     "order_request": "DLT_ORDER_REQUEST_PLACEHOLDER",
     "order_response": "DLT_ORDER_RESPONSE_PLACEHOLDER"
   }
