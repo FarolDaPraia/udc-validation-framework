@@ -1,8 +1,8 @@
 """Tester input for manual execution (0100 §7, §9.1, §10.3, §12.2).
 
 The framework gives a recommendation (test_result), which becomes the final
-result; the tester confirms the preconditions (or sets BLOCKED), records
-observations and may comment on a non-PASS result. Each
+result; the tester confirms the preconditions (or sets BLOCKED) and may
+comment on a non-PASS result. Each
 function takes an `ask` callable (default: console) so a future test suite can
 reuse the context for several test cases and tests can script the answers.
 """
@@ -65,19 +65,14 @@ def ask_comment(ask, required):
 
 
 def collect_assessment(recommendation, ask=console):
-    """Manual observations and, for a non-PASS result, an optional comment.
+    """Final result and, for a non-PASS result, an optional tester comment.
 
     The final result follows the framework recommendation; the tester does
     not confirm or override it. Only a precondition that is not met lets
-    the tester set BLOCKED (see confirm_preconditions).
+    the tester set BLOCKED (see confirm_preconditions). The comment is the
+    single place for the tester's own observations (0100 §10.3).
     """
-    observations = []
-    while True:
-        line = ask('Manual observation (ENTER to finish): ').strip()
-        if not line:
-            break
-        observations.append(line)
-    assessment = {'manual_observations': observations, 'final_result': recommendation}
+    assessment = {'final_result': recommendation}
     if recommendation != 'PASS':
         comment = ask_comment(ask, required=False)
         if comment:

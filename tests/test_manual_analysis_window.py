@@ -59,8 +59,8 @@ def test_empty_window_is_inconclusive(make_s2db):
 
 def test_tester_session_defines_the_window(make_s2db, monkeypatch):
     db = make_s2db(SESSION)
-    # precondition, ENTER, log file, no observation, no comment
-    answers = iter(['y', '', str(db), '', ''])
+    # precondition, ENTER, log file, no comment
+    answers = iter(['y', '', str(db), ''])
     monkeypatch.setattr('builtins.input', lambda prompt='': next(answers))
     clock = iter([datetime(2026, 11, 17, 10, 10), datetime(2026, 11, 17, 10, 20)])
     r = runner.manual_run(TEST, PLATFORM, now=lambda: next(clock))

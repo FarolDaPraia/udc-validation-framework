@@ -59,22 +59,20 @@ def test_preconditions_need_a_clear_answer():
 
 
 def test_fail_is_taken_over_and_may_be_commented():
-    ask = script('Portal shows order list', '', 'Response logged under a new text')
+    ask = script('Response logged under a new text')
     assert collect_assessment('FAIL', ask) == {
-        'manual_observations': ['Portal shows order list'], 'final_result': 'FAIL',
-        'tester_comment': 'Response logged under a new text'}
-    assert ask.prompts[-1] == 'Tester comment (optional): '
+        'final_result': 'FAIL', 'tester_comment': 'Response logged under a new text'}
+    assert ask.prompts == ['Tester comment (optional): ']
 
 
 def test_comment_is_optional():
-    assert collect_assessment('INCONCLUSIVE', script('', '')) == {
-        'manual_observations': [], 'final_result': 'INCONCLUSIVE'}
+    assert collect_assessment('INCONCLUSIVE', script('')) == {'final_result': 'INCONCLUSIVE'}
 
 
-def test_pass_asks_for_no_comment():
-    ask = script('')
-    assert collect_assessment('PASS', ask) == {'manual_observations': [], 'final_result': 'PASS'}
-    assert ask.prompts == ['Manual observation (ENTER to finish): ']
+def test_pass_asks_nothing():
+    ask = script()
+    assert collect_assessment('PASS', ask) == {'final_result': 'PASS'}
+    assert ask.prompts == []
 
 
 def test_unmet_precondition_blocks_without_evaluation(monkeypatch):
@@ -89,7 +87,7 @@ def test_unmet_precondition_blocks_without_evaluation(monkeypatch):
 
 def test_full_session_takes_over_the_recommendation(make_s2db, monkeypatch):
     db = make_s2db([('2026-11-17T10:00:01.000', REQUEST)])
-    answer_input(monkeypatch, 'y', '', str(db), 'Portal shows order list', '', 'Response text changed')
+    answer_input(monkeypatch, 'y', '', str(db), 'Response text changed')
     window = runner.analysis_window(datetime(2026, 11, 17, 9), datetime(2026, 11, 17, 11), 'command_line')
     r = runner.manual_run(TEST, PLATFORM, window, context={**CONTEXT, 'tester': 'A. Tester'})
     assert r['test_run_id'] == 'TR-VEH-2026-001'
@@ -97,7 +95,7 @@ def test_full_session_takes_over_the_recommendation(make_s2db, monkeypatch):
     assert r['preconditions'] == [{'text': TEST['preconditions'][0], 'confirmed': True}]
     assert r['test_result'] == 'FAIL'
     assert r['final_result'] == 'FAIL'
-    assert r['manual_observations'] == ['Portal shows order list']
+    assert 'manual_observations' not in r
     assert r['tester_comment'] == 'Response text changed'
 
 
@@ -106,7 +104,7 @@ def test_command_line_overrides_context_file(tmp_path, make_s2db, monkeypatch, c
     context.write_text(json.dumps({'test_run_id': 'TR-1', 'vehicle': 'V-file', 'sw_version': 'SW1', 'tester': 'T'}),
                        encoding='utf-8')
     db = make_s2db([('2026-11-17T10:00:01.000', REQUEST), ('2026-11-17T10:00:05.000', RESPONSE)])
-    answer_input(monkeypatch, 'y', '', str(db), '')
+    answer_input(monkeypatch, 'y', '', str(db))
     monkeypatch.setattr('sys.argv', ['run', str(ROOT / 'config/test_cases/TC_80153350.json'), '--platform', 'MQB',
                                      '--mode', 'manual', '--context', str(context), '--vehicle', 'V-cli',
                                      '--start', '2026-11-17T10:00:00', '--end', '2026-11-17T10:01:00'])
