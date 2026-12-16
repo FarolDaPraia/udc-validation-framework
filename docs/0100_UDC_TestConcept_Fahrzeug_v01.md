@@ -445,7 +445,7 @@ Eine PASS-Empfehlung des Frameworks führt nicht automatisch zu einem finalen PA
 }
 ```
 
-Feldnamen werden einheitlich in snake_case geschrieben. `test_result` ist die Empfehlung des Frameworks, `final_result` die Bewertung des Testers (siehe 12.1 und 12.2).
+Feldnamen werden einheitlich in snake_case geschrieben. `test_result` ist die Empfehlung des Frameworks (12.1), `final_result` das finale Ergebnis (12.2). Zur Umsetzung siehe `0110_Manual_Vehicle_Validation.md` §2.
 
 ## 14. Reporting und Evidence
 

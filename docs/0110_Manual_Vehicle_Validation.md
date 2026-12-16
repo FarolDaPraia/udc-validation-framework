@@ -32,10 +32,10 @@ Test case (platform-neutral)  +  platform configuration (MQB)
      Serial2 evidence evaluation (read only, window only)
                  |
                  v
-     framework recommendation (test_result)
+     framework result (test_result = final_result)
                  |
                  v
-     manual observations, final result and comment by the tester (final_result)
+     manual observations; comment on a non-PASS result (optional)
 ```
 
 ### Tester Context and Final Rating
@@ -44,10 +44,10 @@ Test case (platform-neutral)  +  platform configuration (MQB)
 | --- | --- | --- |
 | `test_run_id`, `vehicle` (VIN or vehicle ID), `sw_version` (required), `tester` (optional) | Before the test case is shown | `--test-run-id`, `--vehicle`, `--sw-version`, `--tester`, or a context file (`--context run_context.json`); only missing fields are asked. The context file lets a future test suite supply them once for several test cases. |
 | Precondition confirmation | After the test case is shown, before the analysis window starts | One y/n answer per entry of `preconditions` in the test case. Any `n`: `final_result` `BLOCKED`, `failure.code` `PRECONDITION_NOT_MET`, comment required, no log is evaluated. |
-| Manual observations | After the recommendation | Free text lines, kept apart from the Serial2 evidence (0100 §10.3) |
-| `final_result`, `tester_comment` | After the observations | PASS, FAIL, BLOCKED or INCONCLUSIVE. The tester may deviate from `test_result`, but then a comment is required (0100 §12.2). |
+| Manual observations | After the result is shown | Free text lines, kept apart from the Serial2 evidence (0100 §10.3); ENTER skips |
+| `tester_comment` | After the observations, only if the result is not PASS | Optional free text, e.g. why an order response is missing |
 
-`test_result` stays the framework recommendation and is never changed by the tester; `final_result` exists only in manual mode.
+`final_result` takes over `test_result` automatically; the tester neither confirms nor overrides it. The only result the tester sets is `BLOCKED` for an unmet precondition. This deliberately deviates from 0100 §12.2 (final rating by the tester): a confirmation step for every result was found cumbersome in practice. `final_result` exists only in manual mode.
 
 Manual and automated execution use the **same test case file**. In manual mode the `actions` of a step are instructions for the tester, and nothing is sent to TAL or CANoe. This keeps a test case reusable for vehicle and test bench (`0200`).
 
@@ -124,7 +124,7 @@ Status against `0100_UDC_TestConcept_Fahrzeug_v01.md`: **done**, **partial** or 
 | Tester context: test run ID, vehicle, SW version (§9.1, §13, §14) | done | Command line, context file or prompt, see §2 |
 | Preconditions confirmed by tester, `BLOCKED` (§7, §12.2) | done | `final_result` `BLOCKED`, `PRECONDITION_NOT_MET` |
 | Manual observations (§10.3) | done | Free text, separate from the Serial2 evidence |
-| Final tester result and comment (§12.2, §13) | done | `final_result` next to `test_result`; comment required on deviation |
+| Final tester result and comment (§12.2, §13) | partial | `final_result` takes over `test_result`, optional comment on non-PASS; no override by the tester (deliberate, see §2) |
 | Report file JSON / Markdown / HTML (§14, Phase 1) | open | Result is printed to the console only |
 | State check (§11.5) | open | Phase 2 |
 | Backend and cross-source checks (§10.2, §11.6) | open | Phase 4 |
