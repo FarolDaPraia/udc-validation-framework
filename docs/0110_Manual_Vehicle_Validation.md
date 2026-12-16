@@ -16,7 +16,11 @@ Test case (platform-neutral)  +  platform configuration (MQB)
                  v
      run_platform_test_case.py --mode manual
                  |
-   shows test case  ->  analysis window starts (PC clock)
+   configuration validated  ->  test context (test run, vehicle, SW version)
+                 |
+   shows test case  ->  tester confirms preconditions (n -> BLOCKED)
+                 |
+   analysis window starts (PC clock)
                  |
    tester executes steps in the vehicle
                  |
@@ -28,8 +32,22 @@ Test case (platform-neutral)  +  platform configuration (MQB)
      Serial2 evidence evaluation (read only, window only)
                  |
                  v
-     framework recommendation (JSON)  ->  final rating by the tester
+     framework recommendation (test_result)
+                 |
+                 v
+     manual observations, final result and comment by the tester (final_result)
 ```
+
+### Tester Context and Final Rating
+
+| Input | When | Source |
+| --- | --- | --- |
+| `test_run_id`, `vehicle` (VIN or vehicle ID), `sw_version` (required), `tester` (optional) | Before the test case is shown | `--test-run-id`, `--vehicle`, `--sw-version`, `--tester`, or a context file (`--context run_context.json`); only missing fields are asked. The context file lets a future test suite supply them once for several test cases. |
+| Precondition confirmation | After the test case is shown, before the analysis window starts | One y/n answer per entry of `preconditions` in the test case. Any `n`: `final_result` `BLOCKED`, `failure.code` `PRECONDITION_NOT_MET`, comment required, no log is evaluated. |
+| Manual observations | After the recommendation | Free text lines, kept apart from the Serial2 evidence (0100 §10.3) |
+| `final_result`, `tester_comment` | After the observations | PASS, FAIL, BLOCKED or INCONCLUSIVE. The tester may deviate from `test_result`, but then a comment is required (0100 §12.2). |
+
+`test_result` stays the framework recommendation and is never changed by the tester; `final_result` exists only in manual mode.
 
 Manual and automated execution use the **same test case file**. In manual mode the `actions` of a step are instructions for the tester, and nothing is sent to TAL or CANoe. This keeps a test case reusable for vehicle and test bench (`0200`).
 
@@ -49,7 +67,7 @@ A test case never contains log texts, signals or platform names. A new platform 
 | --- | --- | --- |
 | `scripts/run_platform_test_case.py` | Tester interface: shows the test case, waits for the tester, takes the log file, prints the recommendation. Maps tester and file problems (cancelled, no file, wrong format) to explicit results. | Yes, entry point |
 | `src/test_cases/serial2_execution_bridge.py` | Evidence adapter: reads the `.s2db` through the Serial2 parser and evaluates `log_events_in_order` against the platform patterns. Refuses every action, so the framework cannot operate the vehicle. | Yes, the only evaluator |
-| `src/validators/serial2_validator.py` | Entry-quality rules: required fields (timestamp, module, level), detection of `Error`/`Fatal` entries. Basis for future absence checks (`forbiddenEvents`). | No, only used by `scripts/validate.py` |
+| `src/validators/serial2_validator.py` | Entry-quality rules: required fields (timestamp, module, level), detection of `Error`/`Fatal` entries. Log levels are not suitable for absence checks (see §7 point 4). | No, only used by `scripts/validate.py` |
 | `src/test_cases/schema_validation.py` | Configuration rules: test case matches the schema and is platform-neutral, branches exist, every referenced event has a valid pattern. In manual mode also: Serial2 is the log provider and no evaluated pattern is a placeholder. | Yes, before the test case is shown |
 
 Evidence handling that every manual evaluation relies on:
@@ -65,7 +83,7 @@ Only entries received inside the analysis window are evaluated. Events from an e
 
 | Source | Start | End | Use |
 | --- | --- | --- | --- |
-| `tester_session` (default) | Test case is shown | Tester presses ENTER | Evaluation directly after the vehicle test |
+| `tester_session` (default) | Tester has confirmed the preconditions | Tester presses ENTER | Evaluation directly after the vehicle test |
 | `command_line` (`--start`, `--end`) | Given time | Given time | Re-evaluation of an earlier recording |
 
 - The window is compared with the Serial2 PC reception time (`pcDateTime`), not with the target time. The default window is measured on the clock of the PC running the framework, so it assumes that this PC also records Serial2.
@@ -102,11 +120,11 @@ Status against `0100_UDC_TestConcept_Fahrzeug_v01.md`: **done**, **partial** or 
 | Evidence reference (§13) | done | `serial2://<file>.s2db/entry/<id>` and timestamp per match and in the `failure` object |
 | Original evidence unchanged (§19) | done | Database opened read-only (`mode=ro`) |
 | Time check (§11.4) | done | Required `timeout_seconds` in the test case between consecutive events; `<EVENT>_TIMEOUT`. A deadline for the first event after the wake-up is not measurable in manual mode |
-| Absence check / `forbiddenEvents` (§11.2, Phase 1) | open | `serial2_validator` detects `Fatal`, but this is not part of the manual flow |
-| Tester context: test run ID, vehicle, SW version (§9.1, §13, §14) | open | Not requested |
-| Preconditions confirmed by tester, `BLOCKED` (§7, §12.2) | open | No `BLOCKED` result |
-| Manual observations (§10.3) | open | Not captured |
-| Final tester result and comment (§12.2, §13) | open | Only the framework recommendation exists |
+| Absence check / `forbidden_events` (§11.2, Phase 1) | open | Deferred, see §7 point 4 |
+| Tester context: test run ID, vehicle, SW version (§9.1, §13, §14) | done | Command line, context file or prompt, see §2 |
+| Preconditions confirmed by tester, `BLOCKED` (§7, §12.2) | done | `final_result` `BLOCKED`, `PRECONDITION_NOT_MET` |
+| Manual observations (§10.3) | done | Free text, separate from the Serial2 evidence |
+| Final tester result and comment (§12.2, §13) | done | `final_result` next to `test_result`; comment required on deviation |
 | Report file JSON / Markdown / HTML (§14, Phase 1) | open | Result is printed to the console only |
 | State check (§11.5) | open | Phase 2 |
 | Backend and cross-source checks (§10.2, §11.6) | open | Phase 4 |
@@ -119,13 +137,14 @@ Ordered by risk to the correctness of a recommendation, then by Phase 1 scope.
 1. ~~**Analysis window.**~~ Done, see §4 "Analysis Window".
 2. **Evaluate all log checks of a test case.** List checks that cannot be evaluated (`bus_sleep`, `log_no_activity`) explicitly as "not evaluated" instead of skipping them silently. Today the evaluation stops after the first `log_events_in_order` check. Deferred to the report (point 8).
 3. ~~**Enforce the time condition.**~~ Done: `timeout_seconds` is required in the test case, see `0630` §5.
-4. **Absence check (`forbiddenEvents`).** Deferred until logs with the relevant use cases are available. Log levels are not a usable criterion: a successful session (17.11.2026, 12 minutes) contains 233 `Fatal` and about 135 000 `Error` entries. Forbidden events are therefore named semantic events with platform patterns, like the expected events.
+4. **Absence check (`forbidden_events`).** Deferred until logs with the relevant use cases are available. Log levels are not a usable criterion: a successful session (17.11.2026, 12 minutes) contains 233 `Fatal` and about 135 000 `Error` entries. Forbidden events are therefore named semantic events with platform patterns, like the expected events.
 5. ~~**Verify configuration before the tester starts.**~~ Done: `CONFIGURATION_ERROR` is reported before the test case is shown, see §4.
 6. ~~**Evidence reference and read-only access.**~~ Done, see §4.
-7. **Tester context and final rating.** Capture test run ID, vehicle, SW version, precondition confirmation (`BLOCKED`), manual observations, final result and comment. Keep `frameworkResult` and `finalResult` separate.
+7. ~~**Tester context and final rating.**~~ Done, see §2 "Tester Context and Final Rating".
 8. **Persist the report.** Write `result.json` (and later Markdown/HTML) per test run.
+9. **Test suite.** Run a list of test cases with one test context, so the tester enters test run, vehicle and SW version once. The context file of point 7 is the interface for this.
 
-Points 1 to 6 change the evaluation logic. Points 7 and 8 extend the tester interface and the report format, and need agreement on the data model first. The example in §13 of 0100 uses camelCase (`testCaseId`, `frameworkResult`), while the implemented result uses snake_case (`test_id`, `test_result`). One convention has to be chosen and applied to both documents.
+Field names are snake_case in results and documents (decided with point 7; the examples in 0100 §8 and §13 follow it).
 
 ### Technical debt found during review
 
