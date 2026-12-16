@@ -67,7 +67,7 @@ Other valid selections are `MEB` and `MQB_old`.
 | `description` | string | Yes | Functional intent. |
 | `version` | string | Recommended | Test-case revision. |
 | `category`, `priority`, `tags` | string / array | Optional | Classification and suite metadata. |
-| `preconditions` | array | Optional | Logical prerequisites; executable checks must be defined separately. |
+| `spec` | object | Optional | Functional test case from CodeBeamer, copied verbatim: `preconditions` (array), `action` (string), `expected_result` (array). Shown to the tester in manual mode instead of the steps; the tester confirms each entry of `spec.preconditions`. Improving the wording is the test manager's task in CodeBeamer, not part of this project. Technical preconditions are checked or established in the steps (e.g. step 1). |
 | `steps` | array | Yes | Generic technical test procedure. |
 | `postconditions` | array | Optional | Expected final state or cleanup requirements. |
 
@@ -271,7 +271,14 @@ The generic validator resolves `order_request` to the platform's pattern and eva
   "version": "1.0",
   "category": "initialization",
   "tags": ["udc", "orders"],
-  "preconditions": ["DCS initialized and backend connection available"],
+  "spec": {
+    "preconditions": ["Data Collection Order are set up in backend and vehicle is in bus sleep"],
+    "action": "Vehicle is initialized.",
+    "expected_result": [
+      "Data Collection Service is initialized and connected to the backend.",
+      "The Data Collection Service requests all available orders for registered Data Collectors."
+    ]
+  },
   "steps": [
     {
       "id": 1,

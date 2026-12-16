@@ -22,12 +22,21 @@ def not_passed(base, execution, result, failure):
 
 
 def show_test_case(test, platform_name):
+    """Show the tester the functional test case (spec), not the technical steps."""
+    spec = test.get('spec', {})
     print('\n' + '=' * 60)
     print('UDC TESTING FRAMEWORK | MANUAL EXECUTION')
     print('=' * 60)
-    print(f'Platform: {platform_name}')
-    print('Test case definition:')
-    print(json.dumps(test, indent=2, ensure_ascii=False, default=str))
+    print(f'Platform:  {platform_name}')
+    print(f"Test case: {test['test_id']} {test['name']}")
+    if spec.get('preconditions'):
+        print('\nPrecondition:')
+        print('\n'.join(f'  - {text}' for text in spec['preconditions']))
+    if spec.get('action'):
+        print(f"\nAction:\n  {spec['action']}")
+    if spec.get('expected_result'):
+        print('\nExpected result:')
+        print('\n'.join(f'  - {text}' for text in spec['expected_result']))
     print('=' * 60)
     print('Perform the test manually. No TAL/CANoe actions will be sent.')
 
@@ -103,7 +112,7 @@ def manual_run(test, platform, window=None, now=datetime.now, context=None):
         base['test_run_id'] = context.pop('test_run_id')
     base.update(platform=name, execution_mode='manual', context=context)
     show_test_case(test, name)
-    base['preconditions'] = confirm_preconditions(test.get('preconditions', []))
+    base['preconditions'] = confirm_preconditions(test.get('spec', {}).get('preconditions', []))
     unmet = [p['text'] for p in base['preconditions'] if not p['confirmed']]
     if unmet:
         result = not_passed(base, 'NOT_EXECUTED', 'NOT_EVALUATED', framework_failure(
