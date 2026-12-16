@@ -121,7 +121,7 @@ The platform file may configure the same action name differently. The Action Reg
 {
   "check": "log_events_in_order",
   "parameters": {
-    "events": ["udc_activity", "order_request", "order_response"],
+    "events": ["order_request", "order_response"],
     "timeout_seconds": 120
   }
 }
@@ -175,7 +175,6 @@ TAL service URL, authentication, and secrets should remain in the existing envir
     "log_no_activity": {"duration_seconds": 30}
   },
   "log_events": {
-    "udc_activity": "ACTIVITY_PLACEHOLDER",
     "order_request": "REQUEST_ORDER_PLACEHOLDER",
     "order_response": "RESPONSE_ORDER_PLACEHOLDER"
   }
@@ -199,7 +198,6 @@ The MQB signal and bus mapping reflect the PoC assumptions. The 30-second inacti
     "log_no_activity": {"duration_seconds": 30}
   },
   "log_events": {
-    "udc_activity": "DLT_ACTIVITY_PLACEHOLDER",
     "order_request": "DLT_REQUEST_PLACEHOLDER",
     "order_response": "DLT_RESPONSE_PLACEHOLDER"
   }
@@ -221,7 +219,6 @@ The MQB signal and bus mapping reflect the PoC assumptions. The 30-second inacti
     "log_no_activity": {"duration_seconds": 30}
   },
   "log_events": {
-    "udc_activity": "ESO_ACTIVITY_PLACEHOLDER",
     "order_request": "ESO_REQUEST_PLACEHOLDER",
     "order_response": "ESO_RESPONSE_PLACEHOLDER"
   }
@@ -308,7 +305,7 @@ The generic validator resolves `order_request` to the platform's pattern and eva
       "checks": [
         {
           "check": "log_events_in_order",
-          "parameters": {"events": ["udc_activity", "order_request", "order_response"], "timeout_seconds": 120}
+          "parameters": {"events": ["order_request", "order_response"], "timeout_seconds": 120}
         }
       ],
       "on_all_pass": "pass",
