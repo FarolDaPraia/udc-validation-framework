@@ -12,12 +12,22 @@
     "category": {"type": "string"},
     "priority": {"type": "string"},
     "tags": {"type": "array", "items": {"type": "string"}},
-    "preconditions": {"type": "array", "items": {"type": "string"}},
+    "spec": {"$ref": "#/$defs/spec"},
     "postconditions": {"type": "array", "items": {"type": "string"}},
     "steps": {"type": "array", "minItems": 1, "items": {"$ref": "#/$defs/step"}}
   },
   "$defs": {
     "parameters": {"type": "object"},
+    "spec": {
+      "description": "Functional test case from CodeBeamer, copied verbatim. Shown to the tester in manual mode.",
+      "type": "object", "additionalProperties": false,
+      "required": ["preconditions", "action", "expected_result"],
+      "properties": {
+        "preconditions": {"type": "array", "items": {"type": "string", "minLength": 1}},
+        "action": {"type": "string", "minLength": 1},
+        "expected_result": {"type": "array", "minItems": 1, "items": {"type": "string", "minLength": 1}}
+      }
+    },
     "action": {
       "type": "object", "required": ["action"], "additionalProperties": false,
       "properties": {

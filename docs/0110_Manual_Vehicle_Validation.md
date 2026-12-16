@@ -43,7 +43,7 @@ Test case (platform-neutral)  +  platform configuration (MQB)
 | Input | When | Source |
 | --- | --- | --- |
 | `test_run_id`, `vehicle` (VIN or vehicle ID), `sw_version` (required), `tester` (optional) | Before the test case is shown | `--test-run-id`, `--vehicle`, `--sw-version`, `--tester`, or a context file (`--context run_context.json`); only missing fields are asked. The context file lets a future test suite supply them once for several test cases. |
-| Precondition confirmation | After the test case is shown, before the analysis window starts | One y/n answer per entry of `preconditions` in the test case. Any `n`: `final_result` `BLOCKED`, `failure.code` `PRECONDITION_NOT_MET`, comment required, no log is evaluated. |
+| Precondition confirmation | After the test case is shown, before the analysis window starts | One y/n answer per entry of `spec.preconditions` in the test case. Any `n`: `final_result` `BLOCKED`, `failure.code` `PRECONDITION_NOT_MET`, comment required, no log is evaluated. |
 | `tester_comment` | After the result is shown, only if the result is not PASS | Optional free text, e.g. what the tester saw in the vehicle or portal and why an order response is missing. It is the only field for manual observations (0100 §10.3) and is kept apart from the Serial2 evidence. ENTER skips. |
 
 `final_result` takes over `test_result` automatically; the tester neither confirms nor overrides it. The only result the tester sets is `BLOCKED` for an unmet precondition. This deliberately deviates from 0100 §12.2 (final rating by the tester): a confirmation step for every result was found cumbersome in practice. `final_result` exists only in manual mode.
@@ -64,7 +64,7 @@ A test case never contains log texts, signals or platform names. A new platform 
 
 | Component | Role in the concept | Used in manual flow |
 | --- | --- | --- |
-| `scripts/run_platform_test_case.py` | Tester interface: shows the test case, waits for the tester, takes the log file, prints the recommendation. Maps tester and file problems (cancelled, no file, wrong format) to explicit results. | Yes, entry point |
+| `scripts/run_platform_test_case.py` | Tester interface: shows the functional test case (`spec`: precondition, action, expected result; not the technical steps), waits for the tester, takes the log file, prints the recommendation. Maps tester and file problems (cancelled, no file, wrong format) to explicit results. | Yes, entry point |
 | `src/test_cases/serial2_execution_bridge.py` | Evidence adapter: reads the `.s2db` through the Serial2 parser and evaluates `log_events_in_order` against the platform patterns. Refuses every action, so the framework cannot operate the vehicle. | Yes, the only evaluator |
 | `src/validators/serial2_validator.py` | Entry-quality rules: required fields (timestamp, module, level), detection of `Error`/`Fatal` entries. Log levels are not suitable for absence checks (see §7 point 4). | No, only used by `scripts/validate.py` |
 | `src/test_cases/schema_validation.py` | Configuration rules: test case matches the schema and is platform-neutral, branches exist, every referenced event has a valid pattern. In manual mode also: Serial2 is the log provider and no evaluated pattern is a placeholder. | Yes, before the test case is shown |

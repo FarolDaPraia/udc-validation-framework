@@ -75,6 +75,14 @@ def test_pass_asks_nothing():
     assert ask.prompts == []
 
 
+def test_tester_sees_the_spec_not_the_steps(capsys):
+    runner.show_test_case(TEST, 'MQB')
+    out = capsys.readouterr().out
+    assert TEST['spec']['action'] in out
+    assert all(text in out for text in TEST['spec']['preconditions'] + TEST['spec']['expected_result'])
+    assert 'on_all_pass' not in out and 'vehicle_wakeup' not in out
+
+
 def test_unmet_precondition_blocks_without_evaluation(monkeypatch):
     left = answer_input(monkeypatch, 'n', 'Backend down in workshop', 'unused')
     r = runner.manual_run(TEST, PLATFORM, context=CONTEXT)
@@ -92,7 +100,7 @@ def test_full_session_takes_over_the_recommendation(make_s2db, monkeypatch):
     r = runner.manual_run(TEST, PLATFORM, window, context={**CONTEXT, 'tester': 'A. Tester'})
     assert r['test_run_id'] == 'TR-VEH-2026-001'
     assert r['context'] == {'vehicle': 'WVWZZZ1KZ0W000001', 'sw_version': 'OCU3 0815', 'tester': 'A. Tester'}
-    assert r['preconditions'] == [{'text': TEST['preconditions'][0], 'confirmed': True}]
+    assert r['preconditions'] == [{'text': TEST['spec']['preconditions'][0], 'confirmed': True}]
     assert r['test_result'] == 'FAIL'
     assert r['final_result'] == 'FAIL'
     assert 'manual_observations' not in r
