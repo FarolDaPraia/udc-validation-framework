@@ -1,7 +1,8 @@
 """Tester input for manual execution (0100 §7, §9.1, §10.3, §12.2).
 
-The framework gives a recommendation (test_result); the tester confirms the
-preconditions, records observations and decides the final result. Each
+The framework gives a recommendation (test_result), which becomes the final
+result; the tester confirms the preconditions (or sets BLOCKED), records
+observations and may comment on a non-PASS result. Each
 function takes an `ask` callable (default: console) so a future test suite can
 reuse the context for several test cases and tests can script the answers.
 """
@@ -10,7 +11,6 @@ from pathlib import Path
 
 # (field, required); a test suite can supply them once via a context file.
 CONTEXT_FIELDS = (('test_run_id', True), ('vehicle', True), ('sw_version', True), ('tester', False))
-FINAL_RESULTS = ('PASS', 'FAIL', 'BLOCKED', 'INCONCLUSIVE')
 
 
 def console(prompt):
@@ -65,10 +65,11 @@ def ask_comment(ask, required):
 
 
 def collect_assessment(recommendation, ask=console):
-    """Manual observations, final result and comment of the tester.
+    """Manual observations and, for a non-PASS result, an optional comment.
 
-    The final result may differ from the framework recommendation, but then
-    a comment is required (0100 §12.2).
+    The final result follows the framework recommendation; the tester does
+    not confirm or override it. Only a precondition that is not met lets
+    the tester set BLOCKED (see confirm_preconditions).
     """
     observations = []
     while True:
@@ -76,11 +77,9 @@ def collect_assessment(recommendation, ask=console):
         if not line:
             break
         observations.append(line)
-    final = ''
-    while final not in FINAL_RESULTS:
-        final = ask(f'Final result [{"/".join(FINAL_RESULTS)}] (recommendation: {recommendation}): ').strip().upper()
-    assessment = {'manual_observations': observations, 'final_result': final}
-    comment = ask_comment(ask, required=final != recommendation)
-    if comment:
-        assessment['tester_comment'] = comment
+    assessment = {'manual_observations': observations, 'final_result': recommendation}
+    if recommendation != 'PASS':
+        comment = ask_comment(ask, required=False)
+        if comment:
+            assessment['tester_comment'] = comment
     return assessment

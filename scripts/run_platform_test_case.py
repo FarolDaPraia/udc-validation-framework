@@ -89,11 +89,12 @@ def validate_manual_evidence(test, platform, log_path, window=None):
 
 
 def manual_run(test, platform, window=None, now=datetime.now, context=None):
-    """Guide the tester, evaluate the recorded log and record the final rating.
+    """Guide the tester, evaluate the recorded log and record the tester input.
 
     Without an explicit window, the analysis window runs from the confirmed
     preconditions to the tester's ENTER, measured on this PC's clock. If a
-    precondition is not met, the test is BLOCKED and no log is evaluated.
+    precondition is not met, the test is BLOCKED and no log is evaluated;
+    otherwise the final result is the framework recommendation.
     """
     name = platform['platform']
     context = dict(context or {})
@@ -112,7 +113,7 @@ def manual_run(test, platform, window=None, now=datetime.now, context=None):
     result = evaluate_manual(test, platform, base, window, now)
     if result.get('failure', {}).get('code') == 'TESTER_CANCELLED':
         return result
-    print(f"\nFramework recommendation: {result['test_result']}"
+    print(f"\nResult: {result['test_result']}"
           + (f" ({result['reason']})" if result.get('reason') else ''))
     return {**result, **collect_assessment(result['test_result'])}
 

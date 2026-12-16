@@ -1,4 +1,4 @@
-"""Tester context, preconditions and final rating in manual mode (0100 §7, §12.2)."""
+"""Tester context, preconditions and tester input in manual mode (0100 §7, §10.3)."""
 import importlib.util
 import json
 from datetime import datetime
@@ -58,16 +58,23 @@ def test_preconditions_need_a_clear_answer():
         {'text': 'Backend reachable', 'confirmed': False}]
 
 
-def test_deviation_from_recommendation_needs_a_comment():
-    ask = script('Portal shows order list', '', 'pass', '', 'Response logged under a new text')
+def test_fail_is_taken_over_and_may_be_commented():
+    ask = script('Portal shows order list', '', 'Response logged under a new text')
     assert collect_assessment('FAIL', ask) == {
-        'manual_observations': ['Portal shows order list'], 'final_result': 'PASS',
+        'manual_observations': ['Portal shows order list'], 'final_result': 'FAIL',
         'tester_comment': 'Response logged under a new text'}
-    assert ask.prompts[-2:] == ['Tester comment (required): ', 'Tester comment (required): ']
+    assert ask.prompts[-1] == 'Tester comment (optional): '
 
 
-def test_same_result_as_recommendation_needs_no_comment():
-    assert collect_assessment('FAIL', script('', 'FAIL', '')) == {'manual_observations': [], 'final_result': 'FAIL'}
+def test_comment_is_optional():
+    assert collect_assessment('INCONCLUSIVE', script('', '')) == {
+        'manual_observations': [], 'final_result': 'INCONCLUSIVE'}
+
+
+def test_pass_asks_for_no_comment():
+    ask = script('')
+    assert collect_assessment('PASS', ask) == {'manual_observations': [], 'final_result': 'PASS'}
+    assert ask.prompts == ['Manual observation (ENTER to finish): ']
 
 
 def test_unmet_precondition_blocks_without_evaluation(monkeypatch):
@@ -80,16 +87,16 @@ def test_unmet_precondition_blocks_without_evaluation(monkeypatch):
     assert 'analysis_window' not in r
 
 
-def test_full_session_keeps_recommendation_and_final_result_apart(make_s2db, monkeypatch):
+def test_full_session_takes_over_the_recommendation(make_s2db, monkeypatch):
     db = make_s2db([('2026-11-17T10:00:01.000', REQUEST)])
-    answer_input(monkeypatch, 'y', '', str(db), 'Portal shows order list', '', 'PASS', 'Response text changed')
+    answer_input(monkeypatch, 'y', '', str(db), 'Portal shows order list', '', 'Response text changed')
     window = runner.analysis_window(datetime(2026, 11, 17, 9), datetime(2026, 11, 17, 11), 'command_line')
     r = runner.manual_run(TEST, PLATFORM, window, context={**CONTEXT, 'tester': 'A. Tester'})
     assert r['test_run_id'] == 'TR-VEH-2026-001'
     assert r['context'] == {'vehicle': 'WVWZZZ1KZ0W000001', 'sw_version': 'OCU3 0815', 'tester': 'A. Tester'}
     assert r['preconditions'] == [{'text': TEST['preconditions'][0], 'confirmed': True}]
     assert r['test_result'] == 'FAIL'
-    assert r['final_result'] == 'PASS'
+    assert r['final_result'] == 'FAIL'
     assert r['manual_observations'] == ['Portal shows order list']
     assert r['tester_comment'] == 'Response text changed'
 
@@ -99,7 +106,7 @@ def test_command_line_overrides_context_file(tmp_path, make_s2db, monkeypatch, c
     context.write_text(json.dumps({'test_run_id': 'TR-1', 'vehicle': 'V-file', 'sw_version': 'SW1', 'tester': 'T'}),
                        encoding='utf-8')
     db = make_s2db([('2026-11-17T10:00:01.000', REQUEST), ('2026-11-17T10:00:05.000', RESPONSE)])
-    answer_input(monkeypatch, 'y', '', str(db), '', 'PASS', '')
+    answer_input(monkeypatch, 'y', '', str(db), '')
     monkeypatch.setattr('sys.argv', ['run', str(ROOT / 'config/test_cases/TC_80153350.json'), '--platform', 'MQB',
                                      '--mode', 'manual', '--context', str(context), '--vehicle', 'V-cli',
                                      '--start', '2026-11-17T10:00:00', '--end', '2026-11-17T10:01:00'])
