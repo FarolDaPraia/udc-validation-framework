@@ -29,6 +29,9 @@ The current CLI remains dry-run only; live TAL writes and actual Serial2/DLT/ESO
 | Check provider error (e.g. TAL API) | `ERROR` | `NOT_EVALUATED` | `<CHECK>_ERROR` |
 | Action error | `ERROR` | `NOT_EVALUATED` | `<ACTION>_ERROR` |
 | Framework problem outside a step | `ERROR` / `INCONCLUSIVE` / `ABORTED` | `NOT_EVALUATED` / `INCONCLUSIVE` | e.g. `LOG_FILE_NOT_FOUND`, `NO_LOG_FILE`, `TESTER_CANCELLED`, `CONFIGURATION_ERROR` |
+| Manual mode: tester did not confirm a precondition | `NOT_EXECUTED` | `NOT_EVALUATED` | `PRECONDITION_NOT_MET`; `final_result` `BLOCKED` |
+
+`test_result` is always the **framework recommendation**. In manual mode the tester adds `final_result` (PASS, FAIL, BLOCKED, INCONCLUSIVE), `manual_observations` and `tester_comment`; `test_result` is never changed by the tester. See `0110_Manual_Vehicle_Validation.md` §2.
 
 `<EVENT>_MISSING` names the first event of a `log_events_in_order` sequence that was not found after the previous matched events. `<EVENT>_TIMEOUT` names the first event that was found, but more than `timeout_seconds` after the previous event; the detail gives the measured interval. If a check returns its own `reason_code`, that code is used instead of the derived one.
 

@@ -175,9 +175,9 @@ Für die toolgestützte Validierung soll jeder Fahrzeugtestfall mindestens folge
 
 ```json
 {
-  "testCaseId": "TC-UDC-VEH-001",
+  "test_id": "TC-UDC-VEH-001",
   "title": "UDC activation after ignition ON",
-  "executionMode": "manual_vehicle",
+  "execution_mode": "manual_vehicle",
   "requirements": [
     "REQ-12345"
   ],
@@ -198,23 +198,23 @@ Für die toolgestützte Validierung soll jeder Fahrzeugtestfall mindestens folge
       "description": "Wait until the vehicle system is initialized"
     }
   ],
-  "manualObservations": [
+  "manual_observations": [
     "No unexpected warning is displayed in the vehicle"
   ],
   "validation": {
     "sources": [
       "serial2"
     ],
-    "expectedEvents": [
+    "expected_events": [
       "UDCInitializationStarted",
       "UDCInitializationCompleted",
       "CampaignActivated"
     ],
-    "forbiddenEvents": [
+    "forbidden_events": [
       "FatalError"
     ],
     "ordered": true,
-    "timeoutSeconds": 30
+    "timeout_seconds": 30
   }
 }
 ```
@@ -419,31 +419,33 @@ Eine PASS-Empfehlung des Frameworks führt nicht automatisch zu einem finalen PA
 
 ```json
 {
-  "testCaseId": "TC-UDC-VEH-001",
-  "testRunId": "TR-VEH-2026-001",
-  "executionMode": "manual_vehicle",
-  "frameworkResult": "PASS",
-  "finalResult": "PASS",
-  "validatedSources": [
+  "test_id": "TC-UDC-VEH-001",
+  "test_run_id": "TR-VEH-2026-001",
+  "execution_mode": "manual_vehicle",
+  "test_result": "PASS",
+  "final_result": "PASS",
+  "validated_sources": [
     "serial2"
   ],
-  "validationDetails": [
+  "validation_details": [
     {
       "rule": "CampaignActivated exists",
       "status": "PASSED",
-      "evidenceReference": "serial2://session.s2db/entry/4711"
+      "evidence": "serial2://session.s2db/entry/4711"
     }
   ],
-  "manualObservations": [
+  "manual_observations": [
     {
       "observation": "No unexpected warning displayed",
       "status": "CONFIRMED_BY_TESTER"
     }
   ],
   "limitations": [],
-  "testerComment": "Test executed according to the defined steps."
+  "tester_comment": "Test executed according to the defined steps."
 }
 ```
+
+Feldnamen werden einheitlich in snake_case geschrieben. `test_result` ist die Empfehlung des Frameworks, `final_result` die Bewertung des Testers (siehe 12.1 und 12.2).
 
 ## 14. Reporting und Evidence
 

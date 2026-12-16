@@ -12,6 +12,8 @@ from src.test_cases.manager import TestCaseManager
 from src.test_cases.action_executor import ActionExecutor
 from src.test_cases.failure import check_failure, framework_failure
 from src.test_cases.schema_validation import validate_manual, validate_platform
+from src.test_cases.tester_session import (ask_comment, collect_assessment, collect_context,
+                                           confirm_preconditions, console, load_context)
 
 
 def not_passed(base, execution, result, failure):
@@ -86,15 +88,37 @@ def validate_manual_evidence(test, platform, log_path, window=None):
         'NO_LOG_CHECK_CONFIGURED', 'No log_events_in_order check configured'))
 
 
-def manual_run(test, platform, window=None, now=datetime.now):
-    """Guide the tester and evaluate the recorded log.
+def manual_run(test, platform, window=None, now=datetime.now, context=None):
+    """Guide the tester, evaluate the recorded log and record the final rating.
 
-    Without an explicit window, the analysis window runs from showing the
-    test case to the tester's ENTER, measured on this PC's clock.
+    Without an explicit window, the analysis window runs from the confirmed
+    preconditions to the tester's ENTER, measured on this PC's clock. If a
+    precondition is not met, the test is BLOCKED and no log is evaluated.
     """
     name = platform['platform']
-    base = {'test_id': test['test_id'], 'platform': name, 'execution_mode': 'manual'}
+    context = dict(context or {})
+    base = {'test_id': test['test_id']}
+    if context.get('test_run_id'):
+        base['test_run_id'] = context.pop('test_run_id')
+    base.update(platform=name, execution_mode='manual', context=context)
     show_test_case(test, name)
+    base['preconditions'] = confirm_preconditions(test.get('preconditions', []))
+    unmet = [p['text'] for p in base['preconditions'] if not p['confirmed']]
+    if unmet:
+        result = not_passed(base, 'NOT_EXECUTED', 'NOT_EVALUATED', framework_failure(
+            'PRECONDITION_NOT_MET', 'Precondition not met', '; '.join(unmet)))
+        return {**result, 'manual_observations': [], 'final_result': 'BLOCKED',
+                'tester_comment': ask_comment(console, required=True)}
+    result = evaluate_manual(test, platform, base, window, now)
+    if result.get('failure', {}).get('code') == 'TESTER_CANCELLED':
+        return result
+    print(f"\nFramework recommendation: {result['test_result']}"
+          + (f" ({result['reason']})" if result.get('reason') else ''))
+    return {**result, **collect_assessment(result['test_result'])}
+
+
+def evaluate_manual(test, platform, base, window, now):
+    """Run the analysis window, take the log file and evaluate it."""
     start = now()
     if window is None:
         print(f'Analysis window started: {start.isoformat(sep=" ", timespec="seconds")}')
@@ -113,7 +137,7 @@ def manual_run(test, platform, window=None, now=datetime.now):
     if not path.is_file():
         return not_passed(base, 'ERROR', 'NOT_EVALUATED', framework_failure(
             'LOG_FILE_NOT_FOUND', 'Log file not found', str(path)))
-    return validate_manual_evidence(test, platform, path, window)
+    return {**base, **validate_manual_evidence(test, platform, path, window)}
 
 
 def main():
@@ -124,9 +148,16 @@ def main():
     p.add_argument('--mode', choices=['dry-run', 'manual'], default='dry-run')
     p.add_argument('--start', type=datetime.fromisoformat,
                    help='Manual mode: analysis window start (PC time, e.g. 2026-11-17T16:44:00). '
-                        'Default: when the test case is shown')
+                        'Default: when the tester has confirmed the preconditions')
     p.add_argument('--end', type=datetime.fromisoformat,
                    help='Manual mode: analysis window end. Default: when the tester presses ENTER')
+    p.add_argument('--context', type=Path,
+                   help='Manual mode: JSON file with test_run_id, vehicle, sw_version, tester '
+                        '(entered once for several test cases)')
+    p.add_argument('--test-run-id', help='Manual mode: test run reference, e.g. TR-VEH-2026-001')
+    p.add_argument('--vehicle', help='Manual mode: vehicle (VIN or vehicle ID)')
+    p.add_argument('--sw-version', help='Manual mode: software version')
+    p.add_argument('--tester', help='Manual mode: tester name (optional)')
     args = p.parse_args()
     if (args.start is None) != (args.end is None):
         p.error('--start and --end must be given together')
@@ -140,7 +171,11 @@ def main():
         # is reported before the vehicle test, not after it.
         if args.mode == 'manual':
             validate_manual(test, platform, args.platform)
-            result = manual_run(test, platform, window)
+            # Command line overrides the context file; missing fields are asked.
+            given = load_context(args.context) if args.context else {}
+            given.update({k: v for k, v in {'test_run_id': args.test_run_id, 'vehicle': args.vehicle,
+                                            'sw_version': args.sw_version, 'tester': args.tester}.items() if v})
+            result = manual_run(test, platform, window, context=collect_context(given))
         else:
             validate_platform(test, platform, args.platform)
             result = TestCaseManager.run_platform_test_case(
