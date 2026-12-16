@@ -227,7 +227,7 @@ Ablauf:
 2. Das Framework zeigt den Testfall an, du bestätigst jede Vorbedingung mit `y`/`n`. Bei `n` ist das Ergebnis `BLOCKED`, ohne Auswertung.
 3. Der Analysezeitraum startet. Nach der manuellen Durchführung drückst du ENTER (Ende des Analysezeitraums) und gibst den Pfad zur Serial2-Logdatei ein. Ausgewertet werden nur Log-Einträge aus diesem Zeitraum (PC-Empfangszeit).
 4. Das Framework zeigt das Ergebnis (`test_result`: PASS/FAIL/INCONCLUSIVE). Es wird automatisch als `final_result` übernommen.
-5. Du kannst manuelle Beobachtungen erfassen (ENTER überspringt). Ist das Ergebnis nicht PASS, kannst du zusätzlich einen Kommentar schreiben (optional).
+5. Ist das Ergebnis nicht PASS, kannst du einen Kommentar schreiben, z. B. was du im Fahrzeug oder Portal beobachtet hast (optional, ENTER überspringt).
 
 Eine frühere Aufzeichnung wertest du mit einem eigenen Zeitraum aus:
 

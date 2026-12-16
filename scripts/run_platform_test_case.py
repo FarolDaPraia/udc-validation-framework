@@ -108,7 +108,7 @@ def manual_run(test, platform, window=None, now=datetime.now, context=None):
     if unmet:
         result = not_passed(base, 'NOT_EXECUTED', 'NOT_EVALUATED', framework_failure(
             'PRECONDITION_NOT_MET', 'Precondition not met', '; '.join(unmet)))
-        return {**result, 'manual_observations': [], 'final_result': 'BLOCKED',
+        return {**result, 'final_result': 'BLOCKED',
                 'tester_comment': ask_comment(console, required=True)}
     result = evaluate_manual(test, platform, base, window, now)
     if result.get('failure', {}).get('code') == 'TESTER_CANCELLED':
